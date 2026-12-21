@@ -54,23 +54,21 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends build-essential ca-certificates git openssh-client python3
 
+      # Plain git, no third-party actions: the repository allows only actions it owns.
       - name: Check out the deploy branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ env.DEPLOY_BRANCH }}
-          fetch-depth: 0
-
-      - name: Keep merge resolutions (git rerere)
-        uses: actions/cache@v4
-        with:
-          path: .git/rr-cache
-          key: rerere-${{ github.run_id }}
-          restore-keys: rerere-
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --no-tags origin "$DEPLOY_BRANCH"
+          git checkout -q -B "$DEPLOY_BRANCH" FETCH_HEAD
+          git log --oneline -1
 
       - name: Merge bezgelor's main
         id: merge
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config user.name "upstream-sync"
           git config user.email "upstream-sync@users.noreply.github.com"
           git config rerere.enabled true
@@ -99,16 +97,6 @@ jobs:
             fi
           fi
 
-      - name: Cache dependencies and build
-        if: steps.merge.outputs.changed == 'true'
-        uses: actions/cache@v4
-        with:
-          path: |
-            deps
-            _build
-          key: mix-${{ hashFiles('mix.lock') }}-${{ github.run_id }}
-          restore-keys: mix-${{ hashFiles('mix.lock') }}-
-
       - name: Fetch locked dependencies
         if: steps.merge.outputs.changed == 'true'
         run: |
@@ -128,30 +116,28 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         run: git push origin "HEAD:refs/heads/$DEPLOY_BRANCH"
 
-      - name: Keep the test logs
+      - name: Show the end of the failing test logs
         if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-logs
-          path: |
-            _build/test_logs
-            conflict.txt
-          if-no-files-found: ignore
+        run: |
+          for f in _build/test_logs/*.log; do [ -f "$f" ] && { echo "== $f"; tail -n 60 "$f"; }; done
+          [ -f conflict.txt ] && cat conflict.txt || true
 
       - name: Report the failure
         if: failure()
-        uses: actions/github-script@v7
         continue-on-error: true
-        with:
-          script: |
-            const title = "Upstream sync failed";
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const body = `The nightly merge of bezgelor's main (${{ toJSON(steps.merge.outputs.upstream) }}) into \`${process.env.DEPLOY_BRANCH}\` stopped: ${{ toJSON(steps.merge.outputs.failure || 'a build or test step failed') }}.\n\n` +
-              `Nothing was pushed, so the server keeps its current build. Run: ${run}`;
-            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: "upstream-sync" });
-            const existing = open.find(i => i.title === title);
-            if (existing) {
-              await github.rest.issues.createComment({ ...context.repo, issue_number: existing.number, body });
-            } else {
-              await github.rest.issues.create({ ...context.repo, title, body, labels: ["upstream-sync"] });
-            }
+        env:
+          TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ steps.merge.outputs.upstream }}
+          FAILURE: ${{ steps.merge.outputs.failure || 'a build or test step failed' }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="The nightly merge of bezgelor's main ($UPSTREAM) into $DEPLOY_BRANCH stopped: $FAILURE. Nothing was pushed, so the server keeps its current build. Run: $run_url"
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          auth=(-H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json")
+          number=$(curl -fsS "${auth[@]}" "$api/issues?state=open&labels=upstream-sync" | python3 -c 'import json,sys; i=[x for x in json.load(sys.stdin) if x["title"]=="Upstream sync failed"]; print(i[0]["number"] if i else "")') || exit 0
+          payload=$(python3 -c 'import json,sys; print(json.dumps({"title":"Upstream sync failed","body":sys.argv[1],"labels":["upstream-sync"]}))' "$body")
+          if [ -n "$number" ]; then
+            curl -fsS "${auth[@]}" -X POST "$api/issues/$number/comments" -d "$payload" >/dev/null
+          else
+            curl -fsS "${auth[@]}" -X POST "$api/issues" -d "$payload" >/dev/null
+          fi
