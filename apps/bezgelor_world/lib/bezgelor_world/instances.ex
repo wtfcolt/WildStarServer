@@ -144,6 +144,9 @@ defmodule BezgelorWorld.Instances do
     opts = Map.get(location, :instance) || %{}
 
     cond do
+      # reckless: content phases (a world of a closed phase: the client's "instance not found")
+      not BezgelorWorld.ContentPhases.world_open?(world_id) -> {:error, :event_closed}
+
       not Rules.instanced?(world_id) ->
         {:ok, Map.merge(location, %{instance_id: @open_world, instance: nil})}
 
@@ -313,6 +316,9 @@ defmodule BezgelorWorld.Instances do
   @spec login_spawn(map(), map()) :: {map(), map()}
   def login_spawn(character, spawn) do
     cond do
+      # reckless: content phases (saved in a world of a closed phase: the bind point, else the capital)
+      not BezgelorWorld.ContentPhases.world_open?(spawn.world_id) -> {Map.merge(BezgelorWorld.Housing.Exit.fallback(character), %{instance_id: @open_world, instance: nil}), %{}}
+
       # A residence: back into it, or the character's own (BezgelorWorld.Housing).
       Rules.kind(spawn.world_id) == :residence -> BezgelorWorld.Housing.login_spawn(character, spawn)
       Rules.instanced?(spawn.world_id) -> content_login_spawn(character, spawn)
@@ -492,7 +498,8 @@ defmodule BezgelorWorld.Instances do
          true <-
            (BezgelorWorld.Interaction.in_range?(session, unit.position) or
               BezgelorWorld.Zone.OreWurms.rope_in_reach?(session, unit)) || {:error, :too_far},
-         {:ok, portal} <- portal_or_exit_unit(unit.creature_id) do
+         {:ok, portal} <- portal_or_exit_unit(unit.creature_id),
+         true <- BezgelorWorld.ContentPhases.portal_open?(unit.creature_id) || {:error, :content_phase_closed} do # reckless: content phases
       use_portal(state, unit_id, portal)
     else
       {:error, reason} ->

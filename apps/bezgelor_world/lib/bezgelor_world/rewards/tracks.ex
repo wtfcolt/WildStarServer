@@ -210,7 +210,8 @@ defmodule BezgelorWorld.Rewards.Tracks do
 
   defp claimable_row(ctx, rewards_id) do
     with %{} = row <- TrackRules.row(rewards_id) || {:error, :unknown_reward},
-         %{} = track <- TrackRules.get(row.track_id) || {:error, :unknown_track} do
+         %{} = track <- TrackRules.get(row.track_id) || {:error, :unknown_track},
+         true <- (BezgelorWorld.ContentPhases.reward_track_open?(track.id) and BezgelorWorld.ContentPhases.reward_track_row_open?(rewards_id)) || {:error, :unknown_reward} do # reckless: content phases
       offered = TrackRules.select_rows(track, ctx.character_id, met?(ctx))
 
       cond do

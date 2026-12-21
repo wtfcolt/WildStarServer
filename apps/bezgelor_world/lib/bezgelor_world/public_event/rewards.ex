@@ -82,7 +82,8 @@ defmodule BezgelorWorld.PublicEvent.Rewards do
       quality = if rand.() < upgrade, do: 4, else: 3
       profile = %BezgelorWorld.Loot.Profile{level: max(level || 1, 1)}
 
-      case BezgelorWorld.Loot.Roller.gear_item(profile, quality, BezgelorWorld.Loot.Config.get(), List.wrap(class), rand) do
+      # reckless: content phases (the :public_event loot context)
+      case BezgelorWorld.Loot.Roller.gear_item(profile, quality, BezgelorWorld.ContentPhases.Loot.context(BezgelorWorld.Loot.Config.get(), :public_event), List.wrap(class), rand) do
         %{id: id} -> [{:item, id, 1}]
         _ -> []
       end

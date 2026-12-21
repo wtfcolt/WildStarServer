@@ -68,6 +68,9 @@ defmodule BezgelorWorld.Crafting do
       schematic == nil ->
         refuse(ctx, schematic_id, :unknown_schematic)
 
+      # reckless: content phases
+      not BezgelorWorld.ContentPhases.schematic_open?(schematic_id) -> refuse(ctx, schematic_id, :unknown_schematic)
+
       not (Data.auto_craft?(schematic) or schematic.tradeSkillId == Data.id(:runecrafting)) ->
         start(ctx, request)
 
@@ -106,6 +109,7 @@ defmodule BezgelorWorld.Crafting do
     schematic = Data.schematic(schematic_id)
 
     with %{} <- schematic || {:error, :unknown_schematic},
+         true <- BezgelorWorld.ContentPhases.schematic_open?(schematic_id) || {:error, :unknown_schematic}, # reckless: content phases
          false <- Data.variant?(schematic) && {:error, :variant},
          :ok <- check(ctx, schematic, request.station_unit_id),
          :ok <- materials_available(cid, Materials.needs(Data.materials(schematic), 1)),

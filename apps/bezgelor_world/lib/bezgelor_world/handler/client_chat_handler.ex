@@ -581,6 +581,10 @@ defmodule BezgelorWorld.Handler.ClientChatHandler do
       ["tradeskill" | args] ->
         BezgelorWorld.Tradeskills.Commands.run(args, state)
 
+      # reckless: content phases (BezgelorWorld.ContentPhases.Commands)
+      ["phase" | args] ->
+        reply(state, BezgelorWorld.ContentPhases.Commands.run(args, state.session_data[:account_id]))
+
       # Loot pinata test aids and the pinata switch (BezgelorWorld.Loot.Commands).
       ["loot" | args] ->
         reply(
@@ -709,6 +713,7 @@ defmodule BezgelorWorld.Handler.ClientChatHandler do
             "/c costume unlock|forget|list|wear|clear | /c dye unlock|list | /c pet flair|vanity|summon|dismiss|list | " <>
             "/c script list|errors|reload|signal <name>|cinematic <name>|damage <percent> | " <>
             "/c loot pinata [nodisplay|unit|notify|faction] [copper]|pinata kill|pinatas [on|off] | " <>
+            "/c phase [gates|why <kind> <id>|set <n|off>|reload] | " <>
             "/c event list|start <id>|stop <id>|advance <id> <obj> [n]|activate <id> <obj> | " <>
             "/c holiday [<id> on|off|auto] | " <>
             "/c challenge list|unlock|start|abandon|cooldown <id>|advance <id> [n] | " <>

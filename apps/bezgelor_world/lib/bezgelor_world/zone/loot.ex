@@ -188,6 +188,7 @@ defmodule BezgelorWorld.Zone.Loot do
     state = forget(state, creature.guid)
     config = Config.get()
     profile = creature_id |> Profile.for_creature(creature.level || 1, config) |> instance_add(state)
+    config = BezgelorWorld.ContentPhases.Loot.with_context(config, state, profile) # reckless: content phases
 
     if Profile.lootable?(profile) and not summoned_add?(state, creature) do
       parties = parties(state, profile, tag, Enum.uniq([killer | guids]), creature.position, config)
@@ -437,6 +438,7 @@ defmodule BezgelorWorld.Zone.Loot do
     classes = for g <- party.members, c = char_field(state, g, :class), do: c
     # (the process's own generator, unless a test build has fixed the loot seed: BezgelorWorld.Loot.Seed)
     drops = Roller.roll(profile, config: config, classes: classes, rand: Seed.rand({:kill, creature.creature_id}))
+    drops = BezgelorWorld.ContentPhases.Loot.boss_drops(drops, profile, Seed.rand({:kill, creature.creature_id})) # reckless: content phases
     place_drops(state, party, drops, creature, config, profile)
   end
 

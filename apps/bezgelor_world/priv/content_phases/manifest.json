@@ -1,6 +1,6 @@
 {
  "schema": "reckless.content_phases.v1",
- "status": "DRAFT: not read by any code yet. Values marked by a decision (D1-D8) wait for the owner (docs/content-phases.md in WildStarLinux).",
+ "status": "Read by BezgelorWorld.ContentPhases. Decisions: docs/content-phases.md in WildStarLinux (D1, D2, D3, D5, D6, D10 approved 2026-12-21).",
  "generated_lists": "tools/phases/phase1_lists.py",
  "current_phase": 1,
  "phases": [
@@ -531,7 +531,7 @@
   {
    "id": "legendary.eldan_gauntlets",
    "unlock_phase": 1,
-   "summary": "Weathered Eldan Gauntlet (33018, a dungeon boss drop) -> 10607 -> 9201/9202: ilvl 100 legendary gauntlets 38770-38774. Open in Phase 1 by default: a dungeon legendary (decision D3).",
+   "summary": "Weathered Eldan Gauntlet (33018, a dungeon boss drop) -> 10607 -> 9201/9202: ilvl 100 legendary gauntlets 38770-38774. Open in Phase 1 by default: a dungeon legendary (decision D3). D3: kept in Phase 1 as the one exception to the item-level cap.",
    "quests": [
     10607,
     9201,
@@ -949,7 +949,7 @@
   {
    "id": "catchup.vendor_gear",
    "unlock_phase": 6,
-   "summary": "Catch-up gear on vendors that stay open: only the listed vendor items above the vendor cap are hidden (decision D2 sets the caps).",
+   "summary": "D2 (approved): while closed, Horato 70000 and Jaymes 70001 show no gear (their other stock stays) and the Elder Gem vendors Gigax 55030 and Viktosak 55031 show gear up to ilvl 78; every other vendor up to 80.",
    "vendor_item_level_caps": {
     "default": 80,
     "70000": 0,
@@ -1193,11 +1193,185 @@
     6802,
     6803
    ]
+  },
+  {
+   "id": "crafting.master_materials",
+   "unlock_phase": 1,
+   "summary": "D5. Master crafting in Phase 1: the Complexity Transducer at its client price (300 Crafting Vouchers, Item2VendorPrice) and the Complexity Matrix for 1500 Crafting Vouchers (designed; its only client source is the Arcterra reward track, Phase 5). Offered while open.",
+   "vendor_additions": {
+    "_note": "Thayd: Weaponsmith Redfire 36428, Armorer Stanhope 36430, Brigade Researcher Seagarden 47172. Illium: Outfitter Hokia 36452, Weaponsmith Tirexa 36466, Bagazi Kreng 36467.",
+    "36428": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ],
+    "36430": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ],
+    "47172": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ],
+    "36452": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ],
+    "36466": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ],
+    "36467": [
+     {
+      "item_id": 85143
+     },
+     {
+      "item_id": 81886,
+      "costs": [
+       {
+        "type": 2,
+        "item_or_currency_id": 4,
+        "quantity": 1500
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "crafting.genetic_materials",
+   "unlock_phase": 2,
+   "summary": "The Genetic Transducer at its client price (800 Crafting Vouchers), with the Genetic Archives. The Genetic Matrix's source is for the Phase 2 decision.",
+   "vendor_additions": {
+    "_note": "Thayd: Weaponsmith Redfire 36428, Armorer Stanhope 36430, Brigade Researcher Seagarden 47172. Illium: Outfitter Hokia 36452, Weaponsmith Tirexa 36466, Bagazi Kreng 36467.",
+    "36428": [
+     {
+      "item_id": 85144
+     }
+    ],
+    "36430": [
+     {
+      "item_id": 85144
+     }
+    ],
+    "47172": [
+     {
+      "item_id": 85144
+     }
+    ],
+    "36452": [
+     {
+      "item_id": 85144
+     }
+    ],
+    "36466": [
+     {
+      "item_id": 85144
+     }
+    ],
+    "36467": [
+     {
+      "item_id": 85144
+     }
+    ]
+   }
+  },
+  {
+   "id": "crafting.datascape_materials",
+   "unlock_phase": 3,
+   "summary": "The Datascape Transducer at its client price (2400 Crafting Vouchers), with Datascape.",
+   "vendor_additions": {
+    "_note": "Thayd: Weaponsmith Redfire 36428, Armorer Stanhope 36430, Brigade Researcher Seagarden 47172. Illium: Outfitter Hokia 36452, Weaponsmith Tirexa 36466, Bagazi Kreng 36467.",
+    "36428": [
+     {
+      "item_id": 85145
+     }
+    ],
+    "36430": [
+     {
+      "item_id": 85145
+     }
+    ],
+    "47172": [
+     {
+      "item_id": 85145
+     }
+    ],
+    "36452": [
+     {
+      "item_id": 85145
+     }
+    ],
+    "36466": [
+     {
+      "item_id": 85145
+     }
+    ],
+    "36467": [
+     {
+      "item_id": 85145
+     }
+    ]
+   }
   }
  ],
  "loot_item_level_caps": {
   "1": {
-   "_note": "Decision D1. Highest item level a gear roll may pick, by where the kill or reward happens. Today every level-50 roll picks among required level 47-50 items of any item level (50-106).",
+   "_note": "D1 (approved). Highest item level a random gear roll may pick, by where the kill or reward happens. Boss tables (boss_loot.json) replace the random gear of the bosses they name.",
    "open_world": 60,
    "public_event": 60,
    "expedition": {

@@ -49,6 +49,7 @@ defmodule BezgelorWorld.Matching.Data do
       maps ->
         maps
     end
+    |> BezgelorWorld.ContentPhases.filter_maps() # reckless: content phases
   end
 
   @doc "Forget the cache (tests, data reload)."

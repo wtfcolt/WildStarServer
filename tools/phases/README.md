@@ -2,7 +2,8 @@
 
 Work in progress for a phased progression release, starting with Phase 1: Level 50 Pre-Raid.
 
-- `phases/phase1.json`: the draft manifest (gates and loot caps). No code reads it yet.
+- `apps/bezgelor_world/priv/content_phases/manifest.json`: the manifest (gates and loot caps), read by `BezgelorWorld.ContentPhases`.
+- `apps/bezgelor_world/priv/content_phases/vendor_extra_costs.json`: retail extra costs, from `vendor_extra_costs.py`.
 - `tools/phases/phase1_lists.py`: derives the manifest's ID lists from the client data.
 - `tools/phases/update.sh`: draft of the server's daily update for this fork (not installed).
 

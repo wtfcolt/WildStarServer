@@ -55,6 +55,7 @@ defmodule BezgelorWorld.Scripts.WorldBoss do
   def on_signal(name, data, ctx) when name in [:summon, "summon"] do
     cond do
       not mine?(data, ctx) -> :ok
+      not BezgelorWorld.ContentPhases.world_boss_open?(args(ctx).slug) -> :ok # reckless: content phases
       state(ctx).phase in [:idle, :defeated] -> arrive(ctx)
       true -> :ok
     end
@@ -116,7 +117,10 @@ defmodule BezgelorWorld.Scripts.WorldBoss do
 
   @impl true
   def on_timer(:natural_spawn, _data, ctx) do
-    if state(ctx).phase in [:idle, :defeated], do: arrive(ctx), else: :ok
+    # reckless: content phases (a boss of a closed phase stays idle and looks again in an hour)
+    if BezgelorWorld.ContentPhases.world_boss_open?(args(ctx).slug),
+      do: if(state(ctx).phase in [:idle, :defeated], do: arrive(ctx), else: :ok),
+      else: {[{:timer, :natural_spawn, 3_600_000}], state(ctx)}
   end
 
   def on_timer(:arrive, _data, ctx) do

@@ -4,7 +4,7 @@ Run on a machine with the extracted client tables and this repository's priv dat
 
     python3 -I tools/phases/phase1_lists.py <client data dir> <priv data dir> > lists.json
 
-The manifest (apps/bezgelor_world/priv/phases/phase1.json) is written by hand from this output;
+The manifest (apps/bezgelor_world/priv/content_phases/manifest.json) is written by hand from this output;
 docs/plans/2026-12-21-content-phases.md explains every list.
 """
 import collections, json, re, sys

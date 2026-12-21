@@ -230,6 +230,7 @@ defmodule BezgelorWorld.Loot.Roller do
     band = config.gear_level_band
     class = if classes != [] and chance?(config.smart_loot, rand), do: pick(classes, rand)
     usable = fn items -> if class, do: Enum.filter(items, &Loot.usable_by?(&1, class)), else: items end
+    usable = BezgelorWorld.ContentPhases.Loot.capped(usable, config) # reckless: content phases
 
     candidates =
       case usable.(Loot.gear(quality, level - band, level)) do

@@ -324,6 +324,7 @@ defmodule BezgelorWorld.Quest.QuestLog do
       ctx = Map.put(ctx, :mentioned?, match?(%{state: @mentioned}, quest))
 
       with :ok <- check_not_in_progress(quest),
+           :ok <- if(BezgelorWorld.ContentPhases.quest_open?(quest_id), do: :ok, else: {:error, :prerequisites}), # reckless: content phases
            :ok <- check_work_order(info),
            :ok <- check_repeatable(quest, info, now(ctx)),
            :ok <- check_starter(info, ctx),

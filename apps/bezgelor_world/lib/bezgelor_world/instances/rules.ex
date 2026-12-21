@@ -190,7 +190,7 @@ defmodule BezgelorWorld.Instances.Rules do
   @spec max_prime_level(non_neg_integer()) :: non_neg_integer()
   def max_prime_level(world_id) do
     case Store.get_world(world_id) do
-      {:ok, world} -> Map.get(world, :primeLevelMax) || 0
+      {:ok, world} -> BezgelorWorld.ContentPhases.prime_max(Map.get(world, :primeLevelMax) || 0) # reckless: content phases
       _ -> 0
     end
   rescue

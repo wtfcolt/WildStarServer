@@ -36,6 +36,7 @@ defmodule BezgelorWorld.Rewards.RotationEssence do
       rows
       |> Enum.filter(&(Map.get(&1, :minPlayerLevel, 0) <= level))
       |> Enum.map(& &1.accountCurrencyTypeId)
+      |> Enum.filter(&BezgelorWorld.ContentPhases.account_currency_open?/1) # reckless: content phases
       |> Enum.uniq()
       |> Enum.sort()
 

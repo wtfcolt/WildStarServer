@@ -150,6 +150,8 @@ defmodule BezgelorWorld.CommandPermissions do
        {["decor", "lookup"], "housing.view"}
      ]},
     {"loot", "loot.pinata", [{["pinatas", :end], "loot.view"}, {["pinatas"], "loot.manage"}]},
+    # reckless: content phases
+    {"phase", "server.reload_data", [{[:end], "server.view_logs"}, {["gates"], "server.view_logs"}, {["why"], "server.view_logs"}]},
 
     # Account and store
     {"account", "economy.grant_currency",

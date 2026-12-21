@@ -256,6 +256,7 @@ defmodule BezgelorWorld.Vendor do
   @spec open(non_neg_integer(), non_neg_integer()) :: {:ok, struct()} | :error
   def open(creature_id, guid) do
     with {:ok, vendor} <- resolve_stock(creature_id) do
+      vendor = BezgelorWorld.ContentPhases.Vendors.apply(creature_id, vendor)  # reckless: content phases
       put_session(session() |> Map.put(:vendor, vendor) |> Map.put(:unit, guid))
 
       {:ok,
