@@ -9,7 +9,9 @@ Usage:
 
 Veteran dungeons (D1): each veteran dungeon item (Item2 item_source_id 90 to 94, ilvl 78 and 80,
 not retired) goes to the veteran boss(es) Jabbithole's item page records it from: every boss with at
-least SHARE of the top boss's count. Items only trash dropped stay out (trash keeps generic loot).
+least SHARE of the count of the item's top source, trash included. Items mostly trash dropped stay
+out (trash keeps generic loot). An item no page records goes to the final boss of its source's
+dungeon (listed under `unrecorded`), so every veteran item can still drop.
 "Invisible Loot Unit - Obscene" (the loot proxy that duplicates boss drops) is ignored. A dungeon's
 final boss also has a chance at a Complexity Matrix (D5, designed).
 
@@ -34,6 +36,9 @@ FINAL = {  # each veteran dungeon's last boss (instances/*.json encounter names)
     "protogames-academy": "Wrathbone",
 }
 DUNGEONS = list(FINAL) + ["ultimate-protogames"]
+# The dungeon of an item source, for items no page records (they go to its final boss).
+SOURCE_DUNGEON = {90: "stormtalons-lair", 91: "ruins-of-kel-voreth", 92: "skullcano",
+                  93: "sanctuary-of-the-swordmaiden", 94: "protogames-academy"}
 GEAR_FAMILIES = {1, 2, 15}
 WORLD_BOSS_MAX_ILVL = 80
 
@@ -74,22 +79,30 @@ def main(client, priv, items_path, npcs_path):
     unplaced = []
     for item_id, entry in harvested.items():
         item_id = int(item_id)
-        counts = collections.Counter()
+        counts = collections.Counter()  # creature id (a boss) or npc slug (anything else) -> count
         for page in entry.get("pages", {}).values():
             for rows in page.values():
                 for r in rows:
+                    if r["npc"].startswith("invisible-loot-unit"):
+                        continue
                     b = boss_of(r["npc"])
                     if b and ("-veteran" in r["npc"] or b["dungeon"] == "ultimate-protogames"):
                         counts[b["creature_id"]] += r["n"]
+                    elif r["npc"].endswith("-veteran"):
+                        counts[r["npc"]] += r["n"]
             if counts:
                 break
+        top = max(counts.values(), default=0)
+        placed = [c for c, n in counts.items() if isinstance(c, int) and n >= SHARE * top]
         if not counts:
+            final = FINAL[SOURCE_DUNGEON[items[item_id]["item_source_id"]]]
+            creature = next(b["creature_id"] for b in bosses.values() if b["name"] == final)
+            tables[creature]["gear"].add(item_id)
+            tables[creature].setdefault("unrecorded", set()).add(item_id)
+        elif not placed:
             unplaced.append(item_id)
-            continue
-        top = max(counts.values())
-        for creature, n in counts.items():
-            if n >= SHARE * top:
-                tables[creature]["gear"].add(item_id)
+        for creature in placed:
+            tables[creature]["gear"].add(item_id)
 
     by_creature = {b["creature_id"]: b for b in bosses.values()}
     out = {}
@@ -103,6 +116,8 @@ def main(client, priv, items_path, npcs_path):
             "gear": sorted(t["gear"]),
             "gear_names": [name(i) for i in sorted(t["gear"])],
         }
+        if t.get("unrecorded"):
+            entry["unrecorded"] = sorted(t["unrecorded"])
         if FINAL.get(b["dungeon"]) == b["name"]:
             entry["extras"] = [dict(MATRIX, note="D5: Complexity Matrix (designed chance)")]
         out[str(creature)] = entry
@@ -134,7 +149,7 @@ def main(client, priv, items_path, npcs_path):
             "schema": "reckless.boss_loot.v1",
             "generated_by": "tools/phases/boss_loot.py",
             "note": "Boss tables replace the random gear of these creatures one for one while content phases are on (BezgelorWorld.ContentPhases.Loot). Drop data: Jabbithole, collected from the retail game by its contributors, with thanks.",
-            "unplaced_veteran_items": sorted(unplaced),
+            "trash_only_veteran_items": sorted(unplaced),
             "creatures": out,
         },
         sys.stdout,

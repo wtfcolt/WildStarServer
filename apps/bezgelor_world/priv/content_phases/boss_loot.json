@@ -1,0 +1,1053 @@
+{
+ "schema": "reckless.boss_loot.v1",
+ "generated_by": "tools/phases/boss_loot.py",
+ "note": "Boss tables replace the random gear of these creatures one for one while content phases are on (BezgelorWorld.ContentPhases.Loot). Drop data: Jabbithole, collected from the retail game by its contributors, with thanks.",
+ "trash_only_veteran_items": [
+  61007,
+  61008,
+  61060,
+  61101,
+  61103,
+  61246,
+  61251,
+  61252,
+  61255
+ ],
+ "creatures": {
+  "24893": {
+   "name": "Thunderfoot",
+   "kind": "veteran_dungeon",
+   "dungeon": "skullcano",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61123,
+    61127,
+    61128,
+    61129
+   ],
+   "gear_names": [
+    "Crimson Silk Wrist Scarf",
+    "Flameproof Shroud",
+    "Heat Wave Metasuit",
+    "Raider's Auric Greaves"
+   ]
+  },
+  "24894": {
+   "name": "Bosun Octog",
+   "kind": "veteran_dungeon",
+   "dungeon": "skullcano",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61132,
+    61133,
+    61134,
+    61135,
+    61136
+   ],
+   "gear_names": [
+    "Cinderheart Longcoat",
+    "Coal Walkers",
+    "Scald Shriek Doublet",
+    "Magma Shine Breastplate",
+    "Emberwalk Overboots"
+   ]
+  },
+  "24895": {
+   "name": "Mordechai Redmoon",
+   "kind": "veteran_dungeon",
+   "dungeon": "skullcano",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61137,
+    61138,
+    61142,
+    61143,
+    61144,
+    61146,
+    61149,
+    61150,
+    61153,
+    80021,
+    80022
+   ],
+   "gear_names": [
+    "Blisterguard Legplates",
+    "Glittering Goldthread Shroud",
+    "Helm of the Blazing Blade",
+    "Pauldrons of the Firefiend",
+    "Arsonist's Fire-Resistant Coat",
+    "Marauder's Gravblade",
+    "Space Pirate Hat",
+    "Quick-Draw Slugthrower",
+    "Ashen Flamespitters",
+    "Glitterfang Slicers",
+    "Scorched Shoulder Guards"
+   ],
+   "unrecorded": [
+    61137,
+    80021,
+    80022
+   ],
+   "extras": [
+    {
+     "item_id": 81886,
+     "chance": 0.2,
+     "note": "D5: Complexity Matrix (designed chance)"
+    }
+   ]
+  },
+  "24896": {
+   "name": "Quartermaster Gruh'ar (optional)",
+   "kind": "veteran_dungeon",
+   "dungeon": "skullcano",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61110
+   ],
+   "gear_names": [
+    "Ashen Microgrips"
+   ]
+  },
+  "24898": {
+   "name": "Stew-Shaman Tugga (optional)",
+   "kind": "veteran_dungeon",
+   "dungeon": "skullcano",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61116,
+    61120
+   ],
+   "gear_names": [
+    "Tugga's Grass Skirt",
+    "Palm Pads of the Callous Hand"
+   ]
+  },
+  "28599": {
+   "name": "Deadringer Shallaos",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61254,
+    61286,
+    61287,
+    61288,
+    61292
+   ],
+   "gear_names": [
+    "Epaulets of Spirit",
+    "Farseer's Force Plates",
+    "Forestlurker Mantle",
+    "Vanquisher's Bindings",
+    "Claw Sister's Sidearms"
+   ]
+  },
+  "28720": {
+   "name": "Ondu Lifeweaver",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61301,
+    61302,
+    61303,
+    61305,
+    61307,
+    61308
+   ],
+   "gear_names": [
+    "Vest of the Fallen",
+    "Carapace of Desecration",
+    "Rune Dancer's Mossy Boots",
+    "Hexxed Torine Treads",
+    "Grass Blaster",
+    "Corruption's Enders"
+   ]
+  },
+  "28728": {
+   "name": "Moldwood Overlord Skash",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61309,
+    61311,
+    61312,
+    61316
+   ],
+   "gear_names": [
+    "Runic Life Pauldrons",
+    "Runic Infusers",
+    "Phage Lord's Fingers",
+    "Corrupted Pinchers"
+   ]
+  },
+  "28732": {
+   "name": "Rayna Darkspeaker",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61293,
+    61294,
+    61295,
+    61297
+   ],
+   "gear_names": [
+    "Chameleon Coat",
+    "The Darkspeaker's Shard",
+    "Cartographer's Mittens",
+    "Maiden Berserker Casque"
+   ]
+  },
+  "28736": {
+   "name": "Spiritmother Selene the Corrupted",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61317,
+    61320,
+    61322,
+    61324,
+    61325,
+    61329,
+    61331,
+    79999,
+    80000,
+    80001,
+    80002,
+    80004,
+    80006,
+    80007,
+    80009,
+    80010,
+    80011,
+    80012,
+    80013,
+    80014,
+    80015,
+    80016,
+    80017
+   ],
+   "gear_names": [
+    "Deathbringer's Footfalls",
+    "Torine Emissary's Harness",
+    "Birchlore Manipulators",
+    "Spiritmother's Striders",
+    "Selene's Headdress",
+    "Nature's Fury",
+    "Cestuses of the Torine Guard",
+    "Torine Footfalls",
+    "Infected Mindblade",
+    "Bloodsworn Boots",
+    "Deathgrip Battleblade",
+    "Jungle Slicer",
+    "Torine Jungle Wraps",
+    "Clutches of the Jungle",
+    "Misfiring Chargers",
+    "Apex of Flame",
+    "Burning Slicers",
+    "Bindings of Life",
+    "Moss-Covered Musketoons",
+    "Moldy Marchers",
+    "Engraved Casque",
+    "Moldy Cerement",
+    "Hammered Knuckles"
+   ],
+   "unrecorded": [
+    79999,
+    80000,
+    80001,
+    80002,
+    80004,
+    80006,
+    80007,
+    80009,
+    80010,
+    80011,
+    80012,
+    80013,
+    80014,
+    80015,
+    80016,
+    80017
+   ],
+   "extras": [
+    {
+     "item_id": 81886,
+     "chance": 0.2,
+     "note": "D5: Complexity Matrix (designed chance)"
+    }
+   ]
+  },
+  "28775": {
+   "name": "Lifeweaver Guardian",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61273,
+    61274,
+    61275,
+    61276
+   ],
+   "gear_names": [
+    "Primal Guards",
+    "Life-Infused Jacket",
+    "Regalia of the Life-Weaver",
+    "Shadow of Life"
+   ]
+  },
+  "28986": {
+   "name": "Corrupted Edgesmith Torian",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61257,
+    61259,
+    61260
+   ],
+   "gear_names": [
+    "Doublet of the Torine Sisterhood",
+    "Torine Camisole",
+    "Infected Chassis"
+   ]
+  },
+  "28993": {
+   "name": "Corrupted Lifecaller Khalee",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61267,
+    61268
+   ],
+   "gear_names": [
+    "Torine Denims",
+    "Primal Coif"
+   ]
+  },
+  "28996": {
+   "name": "Corrupted Deathbringer Dareia",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61261,
+    61262,
+    61263,
+    61264
+   ],
+   "gear_names": [
+    "Cowl of the Infected",
+    "Strain-Touched Cuirass",
+    "Stockings of Corruption's Hold",
+    "Clouded Headdress"
+   ]
+  },
+  "29199": {
+   "name": "Elder Moldwood Ravager",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61277,
+    61278,
+    61279,
+    61280
+   ],
+   "gear_names": [
+    "Legwraps of Consumption",
+    "Twisted War Greaves",
+    "Gaze of the Ravager",
+    "Elder Ribbons"
+   ]
+  },
+  "29255": {
+   "name": "Flame-Crazed Demon",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61270,
+    61272
+   ],
+   "gear_names": [
+    "Scorched Leggings",
+    "Flame-Licked Cincture"
+   ]
+  },
+  "32533": {
+   "name": "Forgemaster Trogun",
+   "kind": "veteran_dungeon",
+   "dungeon": "ruins-of-kel-voreth",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61083,
+    61084,
+    61085,
+    61087,
+    61092,
+    61095,
+    61098,
+    80024,
+    80025,
+    80026,
+    80027,
+    80028,
+    80029
+   ],
+   "gear_names": [
+    "Forgemaster's Shoulders",
+    "Blood-Infused Brim",
+    "Osun Gladiator's Legs",
+    "Voreth Carnage Slacks",
+    "Exanite Inscribed Plate",
+    "Voreth Crusader's Faceplate",
+    "Blitz Strife Headband",
+    "Singed Denims",
+    "Burnished Collar",
+    "Slavemaster's War Greaves",
+    "Amice of the Voreth",
+    "Spiked Osun Gauntlets",
+    "Cincture of Suppression"
+   ],
+   "unrecorded": [
+    80024,
+    80025,
+    80026,
+    80027,
+    80028,
+    80029
+   ],
+   "extras": [
+    {
+     "item_id": 81886,
+     "chance": 0.2,
+     "note": "D5: Complexity Matrix (designed chance)"
+    }
+   ]
+  },
+  "32535": {
+   "name": "Grond the Corpsemaker",
+   "kind": "veteran_dungeon",
+   "dungeon": "ruins-of-kel-voreth",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61055,
+    61070,
+    61071
+   ],
+   "gear_names": [
+    "Osun Shielded Helmet",
+    "Voreth TacHelm",
+    "Bloodied Hide Handlers"
+   ]
+  },
+  "32539": {
+   "name": "Slavemaster Drokk",
+   "kind": "veteran_dungeon",
+   "dungeon": "ruins-of-kel-voreth",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61075,
+    61080
+   ],
+   "gear_names": [
+    "The Master's Leg Plates",
+    "Slavemaster's Spiked Treads"
+   ]
+  },
+  "32703": {
+   "name": "Aethros",
+   "kind": "veteran_dungeon",
+   "dungeon": "stormtalons-lair",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61030,
+    61035,
+    61036
+   ],
+   "gear_names": [
+    "MegaOhm Spaulders",
+    "Flickershock Footwear",
+    "Volt Guard Visor"
+   ]
+  },
+  "33050": {
+   "name": "Darkwitch Gurka (optional)",
+   "kind": "veteran_dungeon",
+   "dungeon": "ruins-of-kel-voreth",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61065,
+    61066
+   ],
+   "gear_names": [
+    "Mystical Infusers",
+    "Crone's Clutches"
+   ]
+  },
+  "33362": {
+   "name": "Overseer Drift-Catcher (optional, random)",
+   "kind": "veteran_dungeon",
+   "dungeon": "stormtalons-lair",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61016,
+    61019
+   ],
+   "gear_names": [
+    "Thunderous Steps",
+    "Thunderclap Armbands"
+   ]
+  },
+  "33405": {
+   "name": "Blade-Wind the Invoker",
+   "kind": "veteran_dungeon",
+   "dungeon": "stormtalons-lair",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61022,
+    61023,
+    61024,
+    61026,
+    61027
+   ],
+   "gear_names": [
+    "Storm Guard's Palmpads",
+    "Static Plate",
+    "Supercharged Shock Plates",
+    "Thundering Boomsticks",
+    "Cyclone Leggings"
+   ]
+  },
+  "33406": {
+   "name": "Stormtalon",
+   "kind": "veteran_dungeon",
+   "dungeon": "stormtalons-lair",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61037,
+    61040,
+    61041,
+    61043,
+    61047,
+    61052,
+    61054,
+    80030,
+    80031,
+    80032,
+    80033,
+    80034,
+    80037
+   ],
+   "gear_names": [
+    "Smokeform Trousers",
+    "Volt-Switched Chest Piece",
+    "Lightningcrack Shell",
+    "Stormbolt Dustcoat",
+    "Shockstrike Pauldrons",
+    "Stormburst Denims",
+    "Shockstrike Veil",
+    "Overcharged Blaster",
+    "Electroweave Wraps",
+    "Double-Charged Detonators",
+    "Pell Ritual Harness",
+    "Unstable Electro-Star",
+    "Charged Electro-Greaves"
+   ],
+   "unrecorded": [
+    80030,
+    80031,
+    80032,
+    80033,
+    80034,
+    80037
+   ],
+   "extras": [
+    {
+     "item_id": 81886,
+     "chance": 0.2,
+     "note": "D5: Complexity Matrix (designed chance)"
+    }
+   ]
+  },
+  "34711": {
+   "name": "Arcanist Breeze-Binder (optional, random)",
+   "kind": "veteran_dungeon",
+   "dungeon": "stormtalons-lair",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61012
+   ],
+   "gear_names": [
+    "Flickershock Overboots"
+   ]
+  },
+  "41220": {
+   "name": "Hammerfist Moldjaw",
+   "kind": "veteran_dungeon",
+   "dungeon": "sanctuary-of-the-swordmaiden",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61281,
+    61282,
+    61284
+   ],
+   "gear_names": [
+    "Strain Hustlers",
+    "Moldy Chestguard",
+    "Hammered Halo"
+   ]
+  },
+  "61417": {
+   "name": "Hut-Hut (football)",
+   "kind": "veteran_dungeon",
+   "dungeon": "ultimate-protogames",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61365,
+    61367,
+    61368,
+    61372,
+    61376,
+    61377
+   ],
+   "gear_names": [
+    "\"Padded\" Piercers",
+    "Hut-Hut's Heavy Hitters",
+    "Tact Gloves",
+    "Bloodied Mitts",
+    "Contender's Proto-Paddles",
+    "Contender's Proto-Claws"
+   ]
+  },
+  "61463": {
+   "name": "Bev-O-Rage (vending machine)",
+   "kind": "veteran_dungeon",
+   "dungeon": "ultimate-protogames",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61337,
+    61344,
+    61346,
+    61359,
+    61360,
+    61361
+   ],
+   "gear_names": [
+    "High Stakes Helm",
+    "Wraps of the Windfall",
+    "Bonanza Blasters",
+    "Carbonated Cutters",
+    "Crisp Crushers",
+    "Fizzy Footguards"
+   ]
+  },
+  "61468": {
+   "name": "Slimy Feast",
+   "kind": "veteran_dungeon",
+   "dungeon": "ultimate-protogames",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61349,
+    61350,
+    61351,
+    61353,
+    61354
+   ],
+   "gear_names": [
+    "Seam-Busters",
+    "Loose-Fit Leggings",
+    "Neuro-Wafer",
+    "Diet Breaker",
+    "Sugary Veil"
+   ]
+  },
+  "63319": {
+   "name": "Elemental Master (Elemental Hospital)",
+   "kind": "veteran_dungeon",
+   "dungeon": "ultimate-protogames",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61346
+   ],
+   "gear_names": [
+    "Bonanza Blasters"
+   ]
+  },
+  "71226": {
+   "name": "Wrathbone",
+   "kind": "veteran_dungeon",
+   "dungeon": "protogames-academy",
+   "basis": "Jabbithole item pages (archived, 2016-2023 snapshots): the veteran boss each item was recorded from.",
+   "gear": [
+    61334,
+    61335,
+    61336,
+    61338,
+    61339,
+    61340,
+    61342,
+    61343,
+    61345,
+    79998,
+    80039,
+    80040,
+    80042,
+    80043,
+    80044,
+    80045,
+    80049,
+    80051,
+    80052,
+    80053,
+    80054,
+    80055,
+    80057
+   ],
+   "gear_names": [
+    "Lightning Round Leggings",
+    "Double-Dutch Denims",
+    "Bonus Sweep Brim",
+    "Fast Money Feelers",
+    "Extra-Credit Crushers",
+    "Graduated Blade",
+    "Winner's War Vest",
+    "Fatigues of Fortune",
+    "Jazzy Jolters",
+    "Astral Can Opener",
+    "After-School Animators",
+    "Stylish Headgear",
+    "Crafting Clamps",
+    "A.P. Mind Blade",
+    "Expensive Track Shoes",
+    "Extra-Thick Glasses",
+    "Extra Credit Constraints",
+    "Over-Burden",
+    "Cleaver of Knowledge",
+    "Armored Headband",
+    "Popped-Collar Jerkin",
+    "Heavy Duty Headgear",
+    "Cargo Overpants"
+   ],
+   "unrecorded": [
+    61334,
+    61335,
+    61336,
+    61338,
+    61339,
+    61340,
+    61342,
+    61343,
+    61345,
+    79998,
+    80039,
+    80040,
+    80042,
+    80043,
+    80044,
+    80045,
+    80049,
+    80051,
+    80052,
+    80053,
+    80054,
+    80055,
+    80057
+   ],
+   "extras": [
+    {
+     "item_id": 81886,
+     "chance": 0.2,
+     "note": "D5: Complexity Matrix (designed chance)"
+    }
+   ]
+  },
+  "24740": {
+   "name": "Metal Maw",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40207,
+    40211,
+    40212,
+    40223,
+    40224,
+    40336,
+    40337,
+    40353
+   ],
+   "gear_names": [
+    "Thick Insulated Gauntlets",
+    "Dangerously Fuzzy Mittens",
+    "Comfy Fuzzy Mittens",
+    "Sparking Omnishield",
+    "Sustaining Omnishield",
+    "Resilient Omnigauntlets",
+    "Circuit-Studded Omnigloves",
+    "Fibrous Defenses"
+   ]
+  },
+  "26190": {
+   "name": "Metal Maw Prime",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40268,
+    40274,
+    40275,
+    40278,
+    40279,
+    41153,
+    41156,
+    41157,
+    41158
+   ],
+   "gear_names": [
+    "Stardust Blade",
+    "Sky King's Space Sword",
+    "Empee Rifle",
+    "Galactic Leyline Pistol",
+    "Crystalsinger Psyblade",
+    "Eye of the Tempest Amplifier",
+    "Tempest Force Extended Mag",
+    "Tempest Force Coating Device",
+    "Tempest Force Analyzer"
+   ]
+  },
+  "26732": {
+   "name": "Kraggar the Earth-Render",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40211,
+    40212,
+    40224,
+    40228,
+    40335,
+    40336,
+    40352,
+    40353
+   ],
+   "gear_names": [
+    "Dangerously Fuzzy Mittens",
+    "Comfy Fuzzy Mittens",
+    "Sustaining Omnishield",
+    "Fluttering Wing System",
+    "Circuit-Studded Omnigauntlets",
+    "Resilient Omnigauntlets",
+    "Caloric Defenses",
+    "Fibrous Defenses"
+   ]
+  },
+  "29688": {
+   "name": "King Honeygrave",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40245,
+    40246,
+    41026,
+    41029,
+    41030,
+    41031,
+    41032,
+    41036
+   ],
+   "gear_names": [
+    "Apocalyptic Epaulets",
+    "Eldritch Epaulets",
+    "Exanite Spike",
+    "Exanite Morphic Field",
+    "Exanite Particulate Field",
+    "Exanite Mote Aura",
+    "Strange Pell System",
+    "Patinated Pell Casing"
+   ]
+  },
+  "33734": {
+   "name": "Grendelus the Guardian",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40209,
+    40210,
+    40214,
+    40223,
+    40224,
+    40225,
+    40336,
+    40340,
+    40352,
+    40354
+   ],
+   "gear_names": [
+    "Comfy Leather Gloves",
+    "Thick Insulated Gloves",
+    "Plasmoid Stimjector",
+    "Sparking Omnishield",
+    "Sustaining Omnishield",
+    "Coruscating Omnishield",
+    "Resilient Omnigauntlets",
+    "Circuit-Studded Omnimitts",
+    "Caloric Defenses",
+    "Nutritious Defenses"
+   ]
+  },
+  "43506": {
+   "name": "Zoetic",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    40288,
+    40289,
+    40294,
+    41163,
+    41169,
+    41171,
+    41174,
+    41178,
+    41179
+   ],
+   "gear_names": [
+    "Shiny Loppstuff",
+    "Sturdy Loppstuff",
+    "Grips of the Tumbling Torrent",
+    "Mister Fuzion's Futuristic Gravguns",
+    "Protostar VP Exclusive Pistols",
+    "Zok the Butcher's Battle Gloves",
+    "Tragg's Vaguely Legal Wrist Wraps",
+    "Tragg's Vaguely Legal Handclasps",
+    "Empty Bullet Pouch"
+   ]
+  },
+  "56829": {
+   "name": "Gargantua",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    8630,
+    41090,
+    41113,
+    41198,
+    41202,
+    41205,
+    41206,
+    41212,
+    41213,
+    41237,
+    48644,
+    48645,
+    48646,
+    48647,
+    48648,
+    48649,
+    48650,
+    48651,
+    48652,
+    48653,
+    48654,
+    48655,
+    48656,
+    48657,
+    48658,
+    48659,
+    48660,
+    48661,
+    48662,
+    48663,
+    48664,
+    48665,
+    48666,
+    48667
+   ],
+   "gear_names": [
+    "Berserker Aegis",
+    "Grim-Grim Curseblade Gauntlets",
+    "Torine Lifecaller Leggings",
+    "Lord Hoarfrost's Glacial Deflector",
+    "Eye of the Tempest Enhancer",
+    "Tempest Force Laser Sight",
+    "Tempest Force Chemogrip",
+    "Mister Fuzion's Futuristic Firearms",
+    "Rocktown Rolling Gyroblade",
+    "Bullet-Riddled Waders",
+    "Noxious Strainblade",
+    "Noxious Phage-Launcher",
+    "Noxious Plague-Injectors",
+    "Noxious Rotslicers",
+    "Noxious Miasma Blasters",
+    "Noxious Blightstar",
+    "Festering Strainblade",
+    "Festering Phage-Launcher",
+    "Festering Plague-Injectors",
+    "Festering Rotslicers",
+    "Festering Miasma Blasters",
+    "Festering Blightstar",
+    "Noxious Strainblade",
+    "Noxious Phage-Launcher",
+    "Noxious Plague-Injectors",
+    "Noxious Rotslicers",
+    "Noxious Miasma Blasters",
+    "Noxious Blightstar",
+    "Festering Strainblade",
+    "Festering Phage-Launcher",
+    "Festering Plague-Injectors",
+    "Festering Rotslicers",
+    "Festering Miasma Blasters",
+    "Festering Blightstar"
+   ]
+  },
+  "53918": {
+   "name": "Scorchwing",
+   "kind": "world_boss",
+   "basis": "Jabbithole boss page (archived): its own named gear (item source 0) recorded at least twice, quality at most 5, ilvl at most 80.",
+   "gear": [
+    8630,
+    8632,
+    9386,
+    41072,
+    41097,
+    41105,
+    41107,
+    41112,
+    41191,
+    41198,
+    41200,
+    41204,
+    41205,
+    41206,
+    41207,
+    41227,
+    41228,
+    41233,
+    50411
+   ],
+   "gear_names": [
+    "Berserker Aegis",
+    "Warden Aegis",
+    "Defender Aegis",
+    "Mutable Exanite Morphic Field",
+    "Grim-Grim Doomcaller Hands",
+    "Torine Lifecaller Epaulets",
+    "Torine Swordmaiden Greaves",
+    "Torine Deathbringer Leggings",
+    "Heroic Neo Head Guard",
+    "Lord Hoarfrost's Glacial Deflector",
+    "Frozen Corrupter Agony Aegis",
+    "Eye of the Tempest Module",
+    "Tempest Force Laser Sight",
+    "Tempest Force Chemogrip",
+    "Tempest Force Assist Module",
+    "Tragg's Vaguely Legal Palm Pads",
+    "Hunter's Helper Scope",
+    "Epitaph-Engraved Boots",
+    "Eye of the Tempest Expander"
+   ]
+  }
+ }
+}

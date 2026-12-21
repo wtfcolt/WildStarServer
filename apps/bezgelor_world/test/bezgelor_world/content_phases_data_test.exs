@@ -61,6 +61,38 @@ defmodule BezgelorWorld.ContentPhasesDataTest do
     assert Vendor.buy_price(85143) == [{4, 300}, {0, 0}]
   end
 
+  test "veteran Stormtalon drops from its own table, one for one, and a Complexity Matrix on a lucky roll" do
+    ContentPhases.put_phase(1)
+    table = PhaseLoot.tables()[33406]
+    gear = for id <- [1, 2], do: %{kind: :item, item_id: id, count: 1, quality: 4, source: :gear}
+    cash = %{kind: :cash, item_id: 1, count: 10, quality: 0, source: :credits}
+
+    drops = PhaseLoot.boss_drops([cash | gear], %Profile{creature_id: 33406}, %{}, fn -> 0.0 end)
+    picks = for %{source: :gear, item_id: id} <- drops, do: id
+    assert length(picks) == 2 and Enum.uniq(picks) == picks
+    assert Enum.all?(picks, &(&1 in table.gear))
+    assert Enum.any?(drops, &(&1.item_id == 81886))
+    assert cash in drops
+
+    drops = PhaseLoot.boss_drops(gear, %Profile{creature_id: 33406}, %{}, fn -> 0.99 end)
+    refute Enum.any?(drops, &(&1.item_id == 81886))
+  end
+
+  test "every boss table item is a current, non-retired item of ilvl 80 or less, quality 5 or less" do
+    for {_creature, t} <- PhaseLoot.tables(), id <- t.gear do
+      {:ok, item} = BezgelorData.get_item(id)
+      assert item.power_level <= 80 and item.quality_id <= 5 and Bitwise.band(item.flags || 0, 0x4000) == 0, "#{id}"
+    end
+  end
+
+  test "a world boss without a table drops no legendaries" do
+    ContentPhases.put_phase(1)
+    config = PhaseLoot.context(Config.get(), :world_boss)
+    legendary = %{kind: :item, item_id: 1, count: 1, quality: 6, source: :gear}
+    drops = PhaseLoot.boss_drops([legendary], %Profile{creature_id: 30921, level: 50}, config, &:rand.uniform/0)
+    assert Enum.all?(drops, &(&1.quality <= 5))
+  end
+
   test "random gear stays under each context's Phase 1 cap" do
     ContentPhases.put_phase(1)
     config = Config.get()
