@@ -1,0 +1,157 @@
+# Reckless fork: merge bezgelor's main into our deploy branch every night, ahead of the
+# server's 06:00 (America/New_York) update, and only when the merge is clean and passes.
+#
+# On a conflict or a failing build or test, nothing is pushed to the deploy branch: the run
+# fails (GitHub emails the owner) and an issue "Upstream sync failed" is opened or commented on.
+# The server keeps running what it has. docs/content-phases.md in WildStarLinux, decision D10.
+name: Upstream sync
+
+on:
+  schedule:
+    # 07:30 UTC = 02:30 EST / 03:30 EDT, at least 2.5 hours before the server's update.
+    - cron: "30 7 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/jrimmer/bezgelor.git
+  DEPLOY_BRANCH: live
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    # The toolchain mise.toml pins (as bezgelor's CircleCI image).
+    container: hexpm/elixir:1.19.6-erlang-28.5.0.7-debian-trixie-20261005
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bezgelor
+          POSTGRES_PASSWORD: bezgelor_ci
+        options: >-
+          --health-cmd "pg_isready -U bezgelor" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MIX_ENV: test
+      LANG: C.UTF-8
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: bezgelor
+      POSTGRES_PASSWORD: bezgelor_ci
+      REQUIRE_DATABASE: "1"
+      LIMIT_HEAVY: "0"
+      LIMIT_LIGHT_WAIT: "0"
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates git openssh-client python3
+
+      - name: Check out the deploy branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_BRANCH }}
+          fetch-depth: 0
+
+      - name: Keep merge resolutions (git rerere)
+        uses: actions/cache@v4
+        with:
+          path: .git/rr-cache
+          key: rerere-${{ github.run_id }}
+          restore-keys: rerere-
+
+      - name: Merge bezgelor's main
+        id: merge
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "upstream-sync"
+          git config user.email "upstream-sync@users.noreply.github.com"
+          git config rerere.enabled true
+          git config rerere.autoupdate true
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch --no-tags upstream main
+          # Our main mirrors bezgelor's (it never carries our changes).
+          git push origin refs/remotes/upstream/main:refs/heads/main --force
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with $(git rev-parse --short upstream/main)."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "upstream=$(git rev-parse --short upstream/main)" >> "$GITHUB_OUTPUT"
+          if ! git merge --no-edit upstream/main; then
+            # rerere may have resolved every conflict from an earlier fix.
+            if [ -z "$(git diff --name-only --diff-filter=U)" ]; then
+              git commit --no-edit
+            else
+              echo "Conflicted files:" | tee conflict.txt
+              git diff --name-only --diff-filter=U | tee -a conflict.txt
+              git merge --abort
+              echo "failure=merge conflict" >> "$GITHUB_OUTPUT"
+              exit 1
+            fi
+          fi
+
+      - name: Cache dependencies and build
+        if: steps.merge.outputs.changed == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ hashFiles('mix.lock') }}-${{ github.run_id }}
+          restore-keys: mix-${{ hashFiles('mix.lock') }}-
+
+      - name: Fetch locked dependencies
+        if: steps.merge.outputs.changed == 'true'
+        run: |
+          mix local.hex 2.5.1 --force
+          mix local.rebar --force
+          mix deps.get --check-locked
+
+      - name: Compile
+        if: steps.merge.outputs.changed == 'true'
+        run: mix compile
+
+      - name: Run the public test suites
+        if: steps.merge.outputs.changed == 'true'
+        run: ./scripts/test_all.sh --db --no-oracle --no-client-data
+
+      - name: Push the merge to the deploy branch
+        if: steps.merge.outputs.changed == 'true'
+        run: git push origin "HEAD:refs/heads/$DEPLOY_BRANCH"
+
+      - name: Keep the test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: |
+            _build/test_logs
+            conflict.txt
+          if-no-files-found: ignore
+
+      - name: Report the failure
+        if: failure()
+        uses: actions/github-script@v7
+        continue-on-error: true
+        with:
+          script: |
+            const title = "Upstream sync failed";
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `The nightly merge of bezgelor's main (${{ toJSON(steps.merge.outputs.upstream) }}) into \`${process.env.DEPLOY_BRANCH}\` stopped: ${{ toJSON(steps.merge.outputs.failure || 'a build or test step failed') }}.\n\n` +
+              `Nothing was pushed, so the server keeps its current build. Run: ${run}`;
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: "upstream-sync" });
+            const existing = open.find(i => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: existing.number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title, body, labels: ["upstream-sync"] });
+            }
