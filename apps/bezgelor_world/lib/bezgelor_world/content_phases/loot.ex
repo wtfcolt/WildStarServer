@@ -11,9 +11,10 @@ defmodule BezgelorWorld.ContentPhases.Loot do
   gear roll's candidates every item above the context's cap (`ContentPhases.loot_cap/2`) and every
   item a closed gate names. Nothing left means no gear from that roll.
 
-  **Boss tables.** `boss_drops/3` (called after the roll) replaces the random gear of a creature
+  **Boss tables.** `boss_drops/4` (called after the roll) replaces the random gear of a creature
   with a table in `priv/content_phases/boss_loot.json` by picks from its own list, one for one,
-  and adds the table's extra drops (a Complexity Matrix from a veteran final boss). Each table
+  and adds the table's extra drops (a Complexity Matrix from a veteran final boss). A world boss
+  without a table has its legendary gear rolls rolled again as epic. Each table
   names its basis: the boss's archived Jabbithole page, matched by item name to the current client
   items, or the dungeon's item list (item sources 90 to 94) by name.
   """
@@ -80,11 +81,14 @@ defmodule BezgelorWorld.ContentPhases.Loot do
   from it (`rand` a 0-arity function giving a float in [0, 1)). With every gate open (phase
   `:all`) the tables are not used.
   """
-  @spec boss_drops([map()], map(), (-> float())) :: [map()]
-  def boss_drops(drops, profile, rand) do
+  @spec boss_drops([map()], map(), map(), (-> float())) :: [map()]
+  def boss_drops(drops, profile, config, rand) do
     case ContentPhases.current() != :all && Map.get(tables(), Map.get(profile, :creature_id)) do
-      t when t in [nil, false] ->
+      false ->
         drops
+
+      nil ->
+        if match?({:world_boss, _}, Map.get(config, @ctx)), do: no_legendaries(drops, profile, config, rand), else: drops
 
       table ->
         pool = Enum.filter(table.gear, &ContentPhases.item_open?/1)
@@ -99,6 +103,20 @@ defmodule BezgelorWorld.ContentPhases.Loot do
 
         rest ++ Enum.map(picks, &drop(&1, 1, :gear)) ++ extras
     end
+  end
+
+  # A world boss without a table: a legendary gear roll becomes an epic one (D1: no legendaries).
+  defp no_legendaries(drops, profile, config, rand) do
+    Enum.flat_map(drops, fn
+      %{source: :gear, quality: q} when q > 5 ->
+        case BezgelorWorld.Loot.Roller.gear_item(profile, 5, config, [], rand) do
+          nil -> []
+          item -> [drop(item.id, 1, :gear)]
+        end
+
+      d ->
+        [d]
+    end)
   end
 
   defp pick_distinct(_pool, n, _rand) when n <= 0, do: []

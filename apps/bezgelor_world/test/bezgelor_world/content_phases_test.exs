@@ -156,7 +156,7 @@ defmodule BezgelorWorld.ContentPhasesTest do
     test "are not used with phases off" do
       ContentPhases.put_phase(:all)
       drops = [%{kind: :item, item_id: 9, count: 1, quality: 4, source: :gear}]
-      assert Loot.boss_drops(drops, %{creature_id: 33406}, fn -> 0.0 end) == drops
+      assert Loot.boss_drops(drops, %{creature_id: 33406}, %{}, fn -> 0.0 end) == drops
     end
   end
 

@@ -96,7 +96,7 @@ defmodule BezgelorWorld.ContentPhases do
       new = effective(phase)
       :persistent_term.put(@key, %{state() | phase: new})
       Logger.info("[ContentPhases] Phase #{old} -> #{new}", account_id: account_id)
-      :telemetry.execute([:bezgelor, :content_phases, :set], %{phase: phase}, %{account_id: account_id})
+      :telemetry.execute([:bezgelor, :content_phase, :set], %{phase: phase}, %{account_id: account_id})
       {:ok, new}
     end
   end
