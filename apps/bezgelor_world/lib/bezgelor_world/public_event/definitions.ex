@@ -45,7 +45,12 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       ServerQuestSpellShortcut with reason 3 (a public event objective) and the
       objective's id as its source, the zone accepts a cast of the spell with the
       quest ability key, and a cast that reached one of the listed creatures
-      credits the objective once per such creature.
+      credits the objective once per such creature. With `"once_per_unit": true` the
+      credit is once per unit (a unit reached again credits nothing); each unit of
+      a listed creature is its own credit.
+    * `music` - the event's own music, the Spell4 of an endless aura: each member has it from joining to leaving, or
+      to the event's end (a member who died has it again on standing up). An id that is no spell is logged as the zone
+      loads, and plays nothing.
     * `script_activates` - objectives of the sequence that do not activate by themselves when the step before
       them is done: a script activates them (`{:public_event, :activate, ...}`) when their moment comes (a
       gather objective that waits for the group to be carried to its room). The sequence goes on from them.
@@ -55,8 +60,16 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       `amount` is what each of the extra kills adds, `amounts` what a kill of each creature adds (an objective
       whose creatures weigh differently).
     * `may_fail` - Main objectives whose failure doesn't fail the event.
+    * `retry` - objectives with a failure time that do not fail when it runs out: they stay active, with nothing counted and
+      the clock started again. A script hears it as the status `:retry` when something had been counted. For a
+      timed step the group may try as often as it likes, whose units the client offers only while the
+      objective is active (Jailbreak's balance stabilizers).
+    * `same_clock` - `%{objective_id => other_id}`: the objective's time runs from the moment the other one became active, not
+      from its own. For two steps under one countdown, of which the client shows the second when the first is done (All
+      Aboard: "Plant Explosives inside the Transport", then "Wait for Ayita Sinnatus to spring the trap").
     * `live_event` - the live event (docs/design/live-events.md) the event runs with
-      (`BezgelorWorld.LiveEvents`): while it is off the event never starts, whatever its `start`. The
+      (`BezgelorWorld.LiveEvents`): while it is off the event never starts, whatever its `start`, and
+      one that runs as it goes off is reset (not one of a whole instance, `scope`: the SuperMall). The
       client tables carry the link for a holiday's event only as `liveEventIdLifetime`, which is 0 on
       every open-world event the server runs, so a holiday event names its live event here by hand
       (Winterfest's Snowtron Smash, 733 and 776).
@@ -77,6 +90,8 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       against `thresholds` (a dungeon; see `PublicEvent.medal_tier/2`);
       `hold_unless_failed` - optional
       objectives that succeed at the end unless a script failed them;
+      `hidden_challenges` - challenges the group never sees: they stay Inactive (the tracker draws only
+      Active objectives) while a script may fail them, and succeed at the end unless failed (opt-in);
     * `resource_pool` - `[objective_id]`: objectives the client table types otherwise (a ScriptWithoutCount, or any
       counting type) but that the event shows as a meter: the engine reads them as a ResourcePool (type 21), the
       unit they name stands for the meter, and a script drains it with `{:public_event, :drain, ...}`
@@ -102,6 +117,8 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       do not come back (Fragment Zero's three prototypes, which wait from the airlock on while their steps open later, and
       Project "Matron", who spawns with phase 4 before her step): a
       kill made while the objective is still closed is kept and counts when it opens, so the step cannot be lost;
+    * `script_only` - `[objective_id]`: objectives that using or talking to a unit of theirs does not advance, only the script
+      (Hycrest's captives, 201, who count once each, and only when their guards are down);
     * `phase_on` - `[%{"phase" => n, "on" => "start" | "active:<objective>" |
       "succeeded:<objective>"}]`: phases that begin at those moments (the
       script of the event spawns that phase's creatures);
@@ -131,7 +148,8 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
     * `cooldown_ms` - before a proximity or zone event can start again
       (default #{60_000}).
     * `idle_reset_ms` - an event nobody is in ends quietly after this
-      (default #{180_000}).
+      (default #{180_000}; an instance's event #{3_600_000}, so that it never ends before the
+      empty instance unloads, `BezgelorWorld.Instances.Rules.empty_unload_ms/0`).
   """
 
   require Logger
@@ -232,6 +250,7 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       alongside: int_map(e["alongside"], & &1),
       succeed_with: int_map(e["succeed_with"], & &1),
       abilities: int_map(e["abilities"], &ability/1),
+      music: e["music"],
       credit:
         int_map(e["credit"], fn c ->
           %{
@@ -244,6 +263,8 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
           }
         end),
       may_fail: e["may_fail"] || [],
+      retry: e["retry"] || [],
+      same_clock: int_map(e["same_clock"], & &1),
       live_event: e["live_event"],
       not_required: e["not_required"] || [],
       no_complete: e["no_complete"] || [],
@@ -252,9 +273,11 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       medal: Map.get(%{"bonus" => :bonus, "points" => :points}, e["medal"], :contribution),
       bonus: e["bonus"] || [],
       hold_unless_failed: e["hold_unless_failed"] || [],
+      hidden_challenges: e["hidden_challenges"] || [],
       enter: e["enter"] || [],
       enter_zones: int_map(e["enter_zones"], & &1),
       early_kills: e["early_kills"] || [],
+      script_only: e["script_only"] || [],
       resource_pool: e["resource_pool"] || [],
       counts: int_map(e["counts"], & &1),
       phase_on: Enum.map(e["phase_on"] || [], &phase_on/1),
@@ -273,12 +296,15 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
         end),
       run: parse_run(e["run"]),
       cooldown_ms: e["cooldown_ms"] || 60_000,
-      idle_reset_ms: e["idle_reset_ms"] || 180_000
+      idle_reset_ms: e["idle_reset_ms"] || idle_reset_ms(e["scope"])
     }
     |> Enum.reject(fn {_k, v} -> is_nil(v) end)
     |> Map.new()
     |> with_stage_spawns()
   end
+
+  defp idle_reset_ms("instance"), do: 3_600_000
+  defp idle_reset_ms(_scope), do: 180_000
 
   # A run whose `main_event_data` places its stages' units (`BezgelorData.LiveEventStages`): the stage
   # spawns become the definition's `objective_spawns`, measured from its anchor, so each stage's units
@@ -330,7 +356,12 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
     }
   end
 
-  defp ability(a), do: %{spell4_id: a["spell4_id"], creatures: a["creatures"] || []}
+  defp ability(a),
+    do: %{
+      spell4_id: a["spell4_id"],
+      creatures: a["creatures"] || [],
+      once_per_unit: a["once_per_unit"] == true
+    }
 
   defp int_map(nil, _fun), do: %{}
   defp int_map(map, fun), do: Map.new(map, fn {k, v} -> {String.to_integer(k), fun.(v)} end)
@@ -355,19 +386,24 @@ defmodule BezgelorWorld.PublicEvent.Definitions do
       main_event_objective: run["main_event_objective"],
       main_event_data: run["main_event_data"],
       time_goals: int_map(run["time_goals"], & &1),
+      units: int_map(run["units"], & &1),
       redraw: run["redraw"] != false,
       reward: reward(run["reward"])
     }
   end
 
-  # The amounts a run pays when it is completed, as data (`ColdCash` is CurrencyType 9).
+  # The amounts a run pays when it is completed, by its medal, as data (`ColdCash` is CurrencyType 9):
+  # `bronze`, `silver` and `gold` (`Run.payout/2`).
   defp reward(nil), do: nil
 
   defp reward(reward) do
     %{
       "currency" => reward["currency"],
-      "station" => reward["station"],
-      "main_event" => reward["main_event"]
+      "bronze" => reward["bronze"],
+      "silver" => reward["silver"],
+      "gold" => reward["gold"],
+      "omnibits" => reward["omnibits"],
+      "items" => reward["items"]
     }
     |> Enum.reject(fn {_k, v} -> is_nil(v) end)
     |> Map.new()

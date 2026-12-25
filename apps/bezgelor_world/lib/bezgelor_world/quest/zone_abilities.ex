@@ -118,6 +118,25 @@ defmodule BezgelorWorld.Quest.ZoneAbilities do
   # Escaped Ravenok!") is granted by no table and has the objective's own group as its cast group. Reach: its
   # targetMaxRange, 30 m. The step is its script's (`BezgelorWorld.Scripts.RavingRavenok`), so no activation of a
   # ravenok counts for it and the cast's units are named here (`@designed_targets`).
+  #
+  # The next three have units with nothing to press (a marker, soldiers of the player's own side), and a
+  # spell that names the job and that no table grants. None has both the "Q<id>" tag of the tool's rules
+  # and a cast group that is the objective's, so they are listed here.
+  #
+  # "Place and detonate the munitions inside the Squirg Cave" (If You Can't Beat Them, Blow Them Up, Exile 5532 and
+  # Dominion 5719, 8274 / 8531; GitHub #2480): ActivateEntity, TargetGroup 7643 = the Bomb Marker 24343, which shows
+  # only while the step is open. Spell4 30716 "Plant Squird Bomb - Whitevale Tract 3.2 - BB2" (5 s, tooltip "Plant the
+  # bomb in the Squirg Cave.", the munitions' own icon, one RavelSignal). It has no range: the reach is the
+  # radius of the step's map marker (WorldLocation2 17938), 15.4 m.
+  #
+  # "Encourage Dominion / Exile Soldiers fighting in the Creeping Abyss" (Rallying the Troops 7709 / 8035, 14323 /
+  # 14528; GitHub #1162): TargetGroups 4893 and 5173, soldiers of the player's own side. Spell4 41204 "Rally - Q7709"
+  # (2 s, tooltip "Use to encourage soldiers fighting on the battlefield.") applies to TargetGroup 5170, both quests'
+  # soldiers. Reach: its targetMaxRange, 10 m. A soldier is not used up (`@aimed`).
+  #
+  # "Use the bomb beacon to find Hidden Explosives in Fool's Hope" (Bomb Threat 8896, 15976; GitHub #1227): TargetGroup
+  # 8870 = the Hidden Explosive 49672. Spell4 47427 "Wilderrun 1 - Bomb Beacon - Q8896" (3 s, "Scanning area for
+  # explosives.", one RavelSignal). It has no range: 15 m is ours.
   @designed %{
     21_095 => {83_225, 20.0},
     21_096 => {83_244, 20.0},
@@ -132,18 +151,36 @@ defmodule BezgelorWorld.Quest.ZoneAbilities do
     15_825 => {45_342, 25.0},
     6_619 => {26_731, 10.0},
     7_722 => {29_062, 32.0},
+    8_274 => {30_716, 15.4},
+    8_531 => {30_716, 15.4},
     13_944 => {40_662, 10.0},
     13_987 => {41_170, 20.0},
+    14_323 => {41_204, 10.0},
+    14_528 => {41_204, 10.0},
+    15_976 => {47_427, 15.0},
     18_322 => {72_901, 20.0},
-    18_324 => {72_901, 20.0}
+    18_324 => {72_901, 20.0},
+    13_745 => {42_957, 15.0}
   }
-  @aimed [40_662, 29_062, 26_606, 26_541]
+  @aimed [40_662, 29_062, 26_606, 26_541, 41_204]
 
   # Spells that count for a link as its own spell does (spell => the link's spell): the other buttons of a
   # step's bar that do the same step (Training the XAS: Demonstrate Loading and Aiming do what Cleaning does).
   @alike %{26_542 => 26_541, 26_543 => 26_541}
 
   @designed_targets %{36_683 => [33_483]}
+
+  # The reach of a link of the file whose spell has no range and whose unit wears no ring, where the default is too
+  # short (spell4 id => metres). Static Charge of Snowblower Stoppage (10034 Illium, 10035 Thayd) for the Winterfest
+  # Snowblower 70903: the machines hang 10 to 34 m above the street, so at 25 m five of Thayd's ten gave a player on
+  # foot nothing (GitHub #3171). The client casts it on the player and checks no distance. A guess, to be looked at
+  # again when the suit's Jet Boost lifts players (docs/design/designed-values.md, "Static Charge reaches 35 m").
+  @reaches %{80_406 => 35.0, 83_522 => 35.0}
+
+  # "Roast Falkrin Eggs with the Lopp Egg Cooker" (Over Easy 7405, Malgrave, 13745: SucceedCSI on the Falkrin Egg
+  # 36545, count 60; GitHub #923, report 3090). The eggs have nothing to press, and Spell4 42957 "Q7405 - Loop Egg
+  # Cooker" (a 5 s channel pulsing every 500 ms, AoE TargetGroup 5637 = the egg and the brides, 15 m) is granted by
+  # no table. Reach: the AoE's maxRange, 15 m; each pulse counts the nearest unused egg.
 
   # The Shade's Eve effigy quests (9588 Exile, 9589 Dominion: 18322, 18324) are ActivateEntity with
   # `data` Spell4 72901 "Q9588/9589 Throw Torch" on the Sinister Effigy 63228 (TargetGroup 10889), 15 of
@@ -228,6 +265,16 @@ defmodule BezgelorWorld.Quest.ZoneAbilities do
   @spec spends_unit?(non_neg_integer()) :: boolean()
   def spends_unit?(spell4_id), do: not MapSet.member?(data().aimed, link_spell(spell4_id))
 
+  # Rowsdower Roundup turns the Rowsdower it rounds up friendly (the recording of "Rowsdower at Stake": a wild one's
+  # nameplate is neutral before, friendly after), so one already friendly to the player counts as rounded up (its
+  # target prerequisite 12467, "That rowsdower has already been rounded up!"): the Amorous and Lost Rowsdowers
+  # (33411, 45892) and the quest's own (33385). Designed.
+  @friendly_spent [36_312]
+
+  @doc "Is a unit already friendly to the player one the ability has done (Rowsdower Roundup)?"
+  @spec friendly_spent?(non_neg_integer()) :: boolean()
+  def friendly_spent?(spell4_id), do: link_spell(spell4_id) in @friendly_spent
+
   @doc false
   def parse(%{"abilities" => abilities}) do
     %{
@@ -277,7 +324,11 @@ defmodule BezgelorWorld.Quest.ZoneAbilities do
     %{
       data
       | links: Map.merge(links, Map.new(designed, fn {o, {spell, _}} -> {o, spell} end)),
-        radii: Map.merge(Map.new(designed, fn {_, {spell, r}} -> {spell, r} end), radii),
+        radii:
+          designed
+          |> Map.new(fn {_, {spell, r}} -> {spell, r} end)
+          |> Map.merge(@reaches)
+          |> Map.merge(radii),
         aimed: MapSet.union(aimed, MapSet.new(@aimed)),
         targets: Map.merge(@designed_targets, targets)
     }

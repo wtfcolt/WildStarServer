@@ -57,10 +57,16 @@ defmodule BezgelorCore.AI do
             | :back_and_forth_reverse,
           patrol_direction: :forward | :backward,
           patrol_pause_until: integer() | nil,
+          # The waypoints of the leg under way, in order: {index, direction, distance along the path}. The first
+          # is the one the leg started from (`stop_patrol_leg/2`).
+          patrol_leg: [{non_neg_integer(), :forward | :backward, float()}],
           # Table spline patrol (client-driven SetPositionSpline); see BezgelorCore.Spline
           patrol_spline: BezgelorCore.Spline.t() | nil,
           patrol_spline_elapsed: float(),
-          patrol_spline_done: boolean()
+          patrol_spline_done: boolean(),
+          # fn x, z -> y: the height of the ground a patrol walks on (nil: the legs run between
+          # the waypoints' own heights)
+          patrol_ground: (float(), float() -> float()) | nil
         }
 
   defstruct state: :idle,
@@ -88,9 +94,11 @@ defmodule BezgelorCore.AI do
             patrol_mode: :cyclic,
             patrol_direction: :forward,
             patrol_pause_until: nil,
+            patrol_leg: [],
             patrol_spline: nil,
             patrol_spline_elapsed: 0.0,
-            patrol_spline_done: false
+            patrol_spline_done: false,
+            patrol_ground: nil
 
   @doc """
   Create new AI state for a creature.
@@ -107,6 +115,8 @@ defmodule BezgelorCore.AI do
   - `:patrol_spline` - a `BezgelorCore.Spline` the client follows by itself
     (takes precedence over waypoints)
   - `:patrol_spline_elapsed` - where on the spline to start, in ms from its start
+  - `:patrol_ground` - `fn x, z -> y end`, the ground height a waypoint patrol follows: each point of
+    a leg takes its height from it (default: legs run between the waypoints' own heights)
   """
   @spec new(position :: {float(), float(), float()}, opts :: keyword()) :: t()
   def new(spawn_position, opts \\ []) do
@@ -127,7 +137,8 @@ defmodule BezgelorCore.AI do
       patrol_speed: Keyword.get(opts, :patrol_speed, 2.0),
       patrol_mode: Keyword.get(opts, :patrol_mode, :cyclic),
       patrol_spline: patrol_spline,
-      patrol_spline_elapsed: Keyword.get(opts, :patrol_spline_elapsed, 0.0) / 1
+      patrol_spline_elapsed: Keyword.get(opts, :patrol_spline_elapsed, 0.0) / 1,
+      patrol_ground: Keyword.get(opts, :patrol_ground)
     }
   end
 
@@ -284,14 +295,15 @@ defmodule BezgelorCore.AI do
   end
 
   @doc """
-  Get the highest threat target.
+  Get the highest threat target. Of several with the same threat, the one it is fighting (a tank whose
+  Intimidate matched the top keeps it), else the lowest guid.
   """
   @spec highest_threat_target(t()) :: non_neg_integer() | nil
   def highest_threat_target(%__MODULE__{threat_table: table}) when map_size(table) == 0, do: nil
 
-  def highest_threat_target(%__MODULE__{threat_table: table}) do
+  def highest_threat_target(%__MODULE__{threat_table: table, target_guid: current}) do
     table
-    |> Enum.max_by(fn {_, threat} -> threat end)
+    |> Enum.max_by(fn {guid, threat} -> {threat, guid == current, -guid} end)
     |> elem(0)
   end
 
@@ -481,11 +493,18 @@ defmodule BezgelorCore.AI do
           ai,
         _context
       ) do
-    if ai.patrol_spline_done do
+    now = clock()
+
+    if ai.patrol_spline_done or (ai.patrol_pause_until != nil and now < ai.patrol_pause_until) do
       :none
     else
-      now = clock()
-      new_ai = %{ai | state: :patrol, movement_start_time: now - trunc(ai.patrol_spline_elapsed)}
+      new_ai = %{
+        ai
+        | state: :patrol,
+          patrol_pause_until: nil,
+          movement_start_time: now - trunc(ai.patrol_spline_elapsed)
+      }
+
       {:start_spline_patrol, new_ai, spline_position(new_ai, now)}
     end
   end
@@ -613,6 +632,55 @@ defmodule BezgelorCore.AI do
     :rand.uniform() < 0.50
   end
 
+  @doc """
+  Stand still for `ms` from `now` where the patrol has got to, then go on from there: along the spline, or to the
+  waypoint it was walking to. A longer pause under way is not cut short. A creature that is not on its patrol (in a fight, without one) is left as it is.
+  """
+  @spec pause_patrol(t(), integer(), non_neg_integer()) :: t()
+  def pause_patrol(%__MODULE__{patrol_enabled: true, state: state} = ai, now, ms)
+      when state in [:idle, :patrol] do
+    until = max(ai.patrol_pause_until || now + ms, now + ms)
+
+    if ai.patrol_spline,
+      do: %{pause_spline_patrol(ai, now) | state: :idle, patrol_pause_until: until},
+      else: %{stop_patrol_leg(ai, now) | state: :patrol, patrol_pause_until: until}
+  end
+
+  def pause_patrol(%__MODULE__{} = ai, _now, _ms), do: ai
+
+  @doc """
+  End the patrol leg under way where the creature has got to at `now` (crowd control). A leg runs through every
+  waypoint up to the next pause, so the patrol goes back to the last waypoint it has passed: its next leg starts
+  from where the creature stands to the waypoint after that one, and none is left out.
+  """
+  @spec stop_patrol_leg(t(), integer()) :: t()
+  def stop_patrol_leg(%__MODULE__{} = ai, now) do
+    {index, direction} = last_waypoint_passed(ai, now)
+
+    %{
+      ai
+      | movement_path: [],
+        movement_start_time: nil,
+        movement_duration: 0,
+        patrol_pause_until: nil,
+        patrol_leg: [],
+        patrol_current_index: index,
+        patrol_direction: direction
+    }
+  end
+
+  defp last_waypoint_passed(%__MODULE__{patrol_leg: [_ | _] = leg, movement_start_time: start} = ai, now)
+       when is_integer(start) do
+    progress = min(1.0, max(0, now - start) / max(1, ai.movement_duration))
+    travelled = BezgelorCore.Movement.path_length(ai.movement_path) * progress
+
+    # The two sums round differently: hence the tolerance.
+    {index, direction, _} = leg |> Enum.take_while(fn {_, _, at} -> at <= travelled + 0.01 end) |> List.last()
+    {index, direction}
+  end
+
+  defp last_waypoint_passed(ai, _now), do: {ai.patrol_current_index, ai.patrol_direction}
+
   # Patrol helper functions
 
   defp patrol_segment_complete?(%__MODULE__{movement_start_time: nil}, _now), do: false
@@ -637,13 +705,15 @@ defmodule BezgelorCore.AI do
       # one-shot route), so the client walks through them without stopping.
       # One leg per waypoint, each started on a later tick, made patrols stop
       # at every waypoint (2026-10-11 client test).
-      {indices, direction} = waypoint_run(ai, next_index, new_direction)
+      run = waypoint_run(ai, next_index, new_direction)
+      targets = Enum.map(run, fn {index, _} -> waypoint_position(Enum.at(ai.patrol_waypoints, index)) end)
+
+      start = on_ground(current_position, ai.patrol_ground)
 
       path =
-        indices
-        |> Enum.map(&waypoint_position(Enum.at(ai.patrol_waypoints, &1)))
-        |> Enum.reduce([current_position], fn target, [last | _] = acc ->
-          case BezgelorCore.Movement.direct_path(last, target) do
+        targets
+        |> Enum.reduce([start], fn target, [last | _] = acc ->
+          case BezgelorCore.Movement.direct_path(last, target, ai.patrol_ground) do
             [_ | rest] -> Enum.reverse(rest) ++ acc
             _ -> acc
           end
@@ -651,7 +721,7 @@ defmodule BezgelorCore.AI do
         |> Enum.reverse()
         |> Enum.dedup()
 
-      last_index = List.last(indices)
+      {last_index, direction} = List.last(run)
 
       if length(path) > 1 do
         duration = BezgelorCore.Movement.path_duration(path, ai.patrol_speed)
@@ -663,7 +733,8 @@ defmodule BezgelorCore.AI do
             movement_start_time: now,
             movement_duration: duration,
             patrol_current_index: last_index,
-            patrol_direction: direction
+            patrol_direction: direction,
+            patrol_leg: patrol_leg(ai, start, run, targets)
         }
 
         {:start_patrol, new_ai}
@@ -679,8 +750,12 @@ defmodule BezgelorCore.AI do
     end
   end
 
-  # The waypoint indices from `index` onwards that a creature walks through
-  # without stopping: up to and including the next waypoint with a pause, the
+  # A patrol that follows the ground starts its leg on it.
+  defp on_ground(position, nil), do: position
+  defp on_ground({x, _y, z}, ground), do: {x, ground.(x, z), z}
+
+  # The waypoints from `index` onwards, each `{index, direction}`, that a creature
+  # walks through without stopping: up to and including the next waypoint with a pause, the
   # end of a one-shot route, or one full lap.
   defp waypoint_run(ai, index, direction) do
     max_run = length(ai.patrol_waypoints)
@@ -699,7 +774,21 @@ defmodule BezgelorCore.AI do
         {{i, d}, if(stop?, do: nil, else: {next_i, next_d, n + 1})}
     end)
     |> Enum.to_list()
-    |> then(fn run -> {Enum.map(run, &elem(&1, 0)), run |> List.last() |> elem(1)} end)
+  end
+
+  # `run` with how far along the path each waypoint is, after the waypoint the leg starts from.
+  defp patrol_leg(ai, start, run, targets) do
+    {distances, _} =
+      Enum.map_reduce(targets, {start, 0.0}, fn target, {from, travelled} ->
+        path = BezgelorCore.Movement.direct_path(from, target, ai.patrol_ground)
+        travelled = travelled + BezgelorCore.Movement.path_length(path)
+        {travelled, {List.last(path) || target, travelled}}
+      end)
+
+    [
+      {ai.patrol_current_index, ai.patrol_direction, 0.0}
+      | Enum.zip_with(run, distances, fn {index, direction}, distance -> {index, direction, distance} end)
+    ]
   end
 
   defp handle_patrol_waypoint_arrival(%__MODULE__{} = ai, now) do

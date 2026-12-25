@@ -54,6 +54,8 @@ defmodule BezgelorWorld.Quest.Abilities do
   quest's hidden objectives that want it: the three hidden digs of Sylvan Test of Spirit (7023,
   Spell4 38040 "Q7023 Dig"). Designed, docs/design/designed-values.md, "Quest abilities".
 
+  A fifth: an ability that does no step, the Marauder costume of "So, Ye Wanna Be a Pirate" (`@costume_lines`).
+
   Supported quest items also get a shortcut while their objectives are open.
   The shortcut uses an eligible item from the player's bags, rather than casting
   its spell directly, so it keeps inventory checks and activation credit.
@@ -64,7 +66,7 @@ defmodule BezgelorWorld.Quest.Abilities do
 
   alias BezgelorData.Store
   alias BezgelorProtocol.Packets.World.ServerQuestSpellShortcut
-  alias BezgelorWorld.Quest.{Info, QuestLog, ZoneAbilities}
+  alias BezgelorWorld.Quest.{FlankTanks, Info, QuestLog, ZoneAbilities}
 
   @spell_success_types [11, 13, 35, 36]
 
@@ -92,7 +94,13 @@ defmodule BezgelorWorld.Quest.Abilities do
   # four steps were places and the quest was done on arriving after talking to Watti. Here each is that
   # prototype's quest ability, and its cast does the step (`BezgelorWorld.Scripts.NoRefunds`). Designed,
   # docs/design/designed-values.md, "Quest abilities".
-  @designed_casts %{10_594 => 34_887, 10_595 => 35_581, 10_596 => 35_582, 10_597 => 35_627}
+  #
+  # Overnight Delivery (6431, Farside, Fatalis Fields; GitHub #923, report 2805): "Set off a signal flare
+  # to guide Captain Deena's client at the landing site" (QuestObjective 9882: type 11 with no `data` and no
+  # TargetGroup, marker 22509 at the landing site). The flare is Spell4 33669 "Signal Flare - Farside -
+  # T2E1.1 - Q6431" (a Fluff and a RavelSignal to retail's script), granted by no table. It is the step's
+  # quest ability, and its cast at the landing site does the step (`BezgelorWorld.Scripts.OvernightDelivery`).
+  @designed_casts %{10_594 => 34_887, 10_595 => 35_581, 10_596 => 35_582, 10_597 => 35_627, 9_882 => 33_669}
 
   # Quest2's objective columns.
   @quest_objective_keys [
@@ -104,6 +112,16 @@ defmodule BezgelorWorld.Quest.Abilities do
     :objective05
   ]
 
+  # The Marauder costume of "So, Ye Wanna Be a Pirate" (10587, 10592; `BezgelorWorld.Scripts.PirateDisguise`):
+  # Spell4 87513 "Pirate Disguise - Player - Mordechai Returns - Final - Cast Time", granted by no table. On the
+  # recordings of 10587 (d3ipZtLiIOY 5:19, 0PnJ8oTtf8Y 1:20) the tracker offers it from the jacket on, on the line of the optional
+  # blimp ride, red while the disguise is on: the client's own reading of its cast prerequisite 43913 (in the camps
+  # or on Palaver Point, and without the final stage on). It does no step. Quest => the ride and the invitation, which takes
+  # the button when the ride is done (no recording shows that: designed).
+  @costume 87_513
+  @costume_pieces 4
+  @costume_lines %{10_587 => [21_481, 21_445], 10_592 => [21_482, 21_464]}
+
   @type shortcut :: {spell4_id :: non_neg_integer(), objective_id :: non_neg_integer()}
 
   @doc "QuestObjectiveTypes whose `data` is a Spell4 id the player must cast."
@@ -112,7 +130,7 @@ defmodule BezgelorWorld.Quest.Abilities do
   @doc """
   The shortcuts `log` calls for: unfinished SpellSuccess objectives of Accepted quests, and
   unfinished objectives with a zone ability (`BezgelorWorld.Quest.ZoneAbilities`) or
-  a supported quest item shortcut.
+  a supported quest item shortcut, and the Marauder costume (`@costume_lines`).
   """
   @spec wanted(QuestLog.t()) :: MapSet.t(shortcut())
   def wanted(log) do
@@ -124,8 +142,26 @@ defmodule BezgelorWorld.Quest.Abilities do
         {cast, o, index} <- objective_casts(quest.id, info),
         Enum.at(quest.objectives, index, 0) < Info.max_progress(o),
         QuestLog.can_update?(quest, info, o, index),
-        into: MapSet.new(),
+        into: costumes(log),
         do: {shortcut_spell(cast), o.id}
+  end
+
+  defp costumes(log) do
+    accepted = QuestLog.state(:accepted)
+
+    for {quest_id, lines} <- @costume_lines,
+        %{state: ^accepted} = quest <- [Map.get(log.quests, quest_id)],
+        quest.objectives |> Enum.take(@costume_pieces) |> Enum.all?(&(&1 >= 1)),
+        {:ok, info} <- [Info.get(quest.id)],
+        line = Enum.find(lines, &open?(quest, info, &1)),
+        line != nil,
+        into: MapSet.new(),
+        do: {@costume, line}
+  end
+
+  defp open?(quest, info, objective_id) do
+    index = Enum.find_index(info.objectives, &(&1.id == objective_id))
+    index != nil and Enum.at(quest.objectives, index, 0) < 1
   end
 
   # `{cast, objective, index}` for each objective with a shortcut.
@@ -370,7 +406,9 @@ defmodule BezgelorWorld.Quest.Abilities do
   # Small Modifications (5625): the kill step still asks for the Aggression
   # Enhancer after the one-cast SpellSuccess step is finished.
   defp objective_spell(%{id: 8388}), do: 30_849
-  defp objective_spell(%{id: id}), do: Map.get(@designed_casts, id) || ZoneAbilities.spell_for(id)
+  # (Gates of Fire 7664, 8054: a recording has Call in Flank Tank beside both steps after the ride. Its cast does neither.)
+  defp objective_spell(%{id: id}),
+    do: Map.get(@designed_casts, id) || ZoneAbilities.spell_for(id) || FlankTanks.call_spell(id)
 
   @doc "Whether the player may cast quest spell `spell4_id` now."
   @spec allowed?(QuestLog.t(), non_neg_integer()) :: boolean()

@@ -23,7 +23,8 @@ defmodule BezgelorWorld.Zone.SpecHooks do
   "On Start" passive (`class_start_passive?/1`). A change is reconciled by removing
   the spells that left the set and casting the ones that joined it (as the
   player, not user initiated) through a `{:spec_auras, ...}` message to the
-  zone, which runs them with its own aura and caster code.
+  zone, which runs them with its own aura and caster code. The same message takes off
+  the passives a press put on that the new loadout does not give (`DesignedLinks.tier_passives/2`).
   """
 
   alias BezgelorCore.Entity
@@ -47,6 +48,7 @@ defmodule BezgelorWorld.Zone.SpecHooks do
 
   alias BezgelorWorld.Ability.{Loadout, Persistence, Result, Wallet}
   alias BezgelorWorld.ItemUse
+  alias BezgelorWorld.Spell.DesignedLinks
   alias BezgelorWorld.Zone.{Pets, PlayerPaths, PlayerResources}
 
   require Logger
@@ -105,9 +107,10 @@ defmodule BezgelorWorld.Zone.SpecHooks do
   # A class's "On Start" spell (Spell4 "<Class> - On Start", Spell4Base spellClass 40), a lasting
   # passive the character carries from its entry into the world: it holds the class's procs. The
   # Warrior's 46707 gives Breaching Strikes' Fluff 54378 on a critical hit (trigger 145), which
-  # the ability's cast prerequisite (22726) asks for. The Engineer's 58450 and the Medic's 52081
-  # supply their Multi-Hit rows (trigger 251; the Medic's lights Atomize), each conditioned on
-  # the ability being on the action set. The Medic's Multi-Heal row (253) likewise readies slotted
+  # the ability's cast prerequisite (22726) asks for, and Shield Burst's Tier 8 marker 54379 on
+  # casting Bolstering Strike or Emergency Reserves (trigger 10, row 128641). The Engineer's 58450
+  # and the Medic's 52081 supply their Multi-Hit rows (trigger 251; the Medic's lights Atomize), each
+  # conditioned on the ability being on the action set. The Medic's Multi-Heal row (253) likewise readies slotted
   # Dual Shock. Incoming Glance readies slotted Atomic Spear and Feedback
   # through the Warrior and Engineer passives (trigger 249). Medic row 212574 refunds an
   # Actuator for Tier 8 Gamma Rays hits. Its group 622 contains only that rank and its lines.
@@ -993,10 +996,18 @@ defmodule BezgelorWorld.Zone.SpecHooks do
     old_level = Map.get(ctx, :level, level)
     before = aura_spells(info.character, old, old_level)
     after_ = aura_spells(info.character, new, level)
-    remove = before -- after_
+    remove = (before -- after_) ++ (press_passives(old) -- press_passives(new))
     cast = after_ -- before
     if remove != [] or cast != [], do: send(self(), {:spec_auras, guid, remove, cast})
     state
+  end
+
+  # The passives the active set's abilities put on with a press (`DesignedLinks.on_start/1`). A change
+  # only takes them off: True Shot's lasts 8 s, so a lower tier's shot would still set it off.
+  defp press_passives(spec) do
+    for base <- Loadout.action_set(spec),
+        holder <- DesignedLinks.tier_passives(base, Loadout.tier(spec, base)),
+        do: holder
   end
 
   defp send_money(info, structs), do: send_packets(info.connection, Enum.map(structs, &AbilityPackets.encode/1))
