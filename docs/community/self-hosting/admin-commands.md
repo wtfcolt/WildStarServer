@@ -442,6 +442,16 @@ game's own housing window, whatever its privacy.
 | `/c loot pinatas` | `loot.view` | Whether drops appear on the ground as loot pinatas |
 | `/c loot pinatas <on or off>` | `loot.manage` | Drop loot as pinatas, or hand it straight to the looters; realm-wide and kept across restarts |
 
+### Content phases
+
+| Command | Permission | What it does |
+|---|---|---|
+| `/c phase` | `server.view_logs` | The realm's content phase and the gates still closed |
+| `/c phase gates` | `server.view_logs` | Every gate, open or closed, with the phase that opens it |
+| `/c phase why <kind> <id>` | `server.view_logs` | The gates that hold back a world, portal, ship, quest, item, vendor, schematic, track, row, boss, currency, map or gametype |
+| `/c phase set <n or off>` | `server.reload_data` | Set the realm's phase, kept across restarts; `off` opens every gate |
+| `/c phase reload` | `server.reload_data` | Read the phase manifest and the stored phase again |
+
 ## Account and store
 
 `<currency>` is an account currency id or a name: credd, realmtransfer, characterrename, essence, mysticshiny,
