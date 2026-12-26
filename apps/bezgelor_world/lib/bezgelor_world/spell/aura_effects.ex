@@ -113,6 +113,7 @@ defmodule BezgelorWorld.Spell.AuraEffects do
 
   alias BezgelorWorld.Faction
   alias BezgelorWorld.Path.Settler
+  alias BezgelorWorld.Spell.AoeTargets
   alias BezgelorWorld.Spell.{CCResilience, InterruptArmor, Prerequisite, PropertyModifiers, SupportEffects, Tether}
   alias BezgelorWorld.Spell.{DesignedLinks, ForcedAction, PersonalSpellModifiers, SpellModification}
   alias BezgelorWorld.Spell.{Auras, ThreatControl, Transfusion}
@@ -121,9 +122,10 @@ defmodule BezgelorWorld.Spell.AuraEffects do
   # spells for a scripted scene. Hycrest's intro: "Transimulator Synchronization" (57750, the
   # adventure hub's: a Fluff row until removed, the green hologram, its persistence a hub quest
   # and zone; 62968, the intro's: DisableCinematic 26 aimed at the player itself) while the
-  # Caretaker speaks. A CCState row of one lands on the player that casts it, and no persistence
+  # Caretaker speaks. The Emissary's blow: "Blackjacked" (28992, Disable for 30 s), which the script ends
+  # sooner. A CCState row of one lands on the player that casts it, and no persistence
   # prerequisite takes one off: the script does. Designed (docs/design/designed-values.md).
-  @scene_spells [57_750, 62_968]
+  @scene_spells [28_992, 57_750, 62_968]
 
   @effect_vital_modifier 0x01
   @effect_heal_shields 0x76
@@ -432,9 +434,11 @@ defmodule BezgelorWorld.Spell.AuraEffects do
       # Vulnerability, Zone.CombatHooks) lands; so does a row aimed at the caster alone
       # (`own_cc?/4`: the player who enters the XAS Retrofitted Cannon is Disabled for the
       # countdown) and a row of a unit's own activate spell on the unit a player used
-      # (`used_unit_cc?/4`: the Pugilist knocked down); otherwise CC needs a hostile target.
+      # (`used_unit_cc?/4`: the Pugilist knocked down) and a row of a player's area spell on the units its
+      # own target group names (`group_cc?/4`: a snowball); otherwise CC needs a hostile target.
       not hostile?(t.unit, caster) and not self_cc?(t.unit, caster) and not used? and
-          not own_cc?(t, effect, spell4, caster) and not scene_cc?(t, caster, spell4) ->
+          not own_cc?(t, effect, spell4, caster) and not scene_cc?(t, caster, spell4) and
+          not group_cc?(t, effect, spell4, caster) ->
         acc
 
       InterruptArmor.interrupt?(cc) and InterruptArmor.blocks?(t.unit) ->
@@ -1466,6 +1470,16 @@ defmodule BezgelorWorld.Spell.AuraEffects do
     do:
       t.unit.guid == caster.guid and Map.get(caster, :type) == :player and
         Map.get(spell4, :id) in @scene_spells
+
+  # An area spell that names whom it is for (its AoE TargetGroup, `AoeTargets.in_group?/2`) controls them, hostile or not:
+  # Snow Ball Barrage 84032 knocks down Snow Man's Land's Lopp Vandals, who are neutral, and other players among the forts,
+  # friends of the caster too. A player's casts only: what a creature's do is unchanged (77692 and 78059 of the SuperMall
+  # have such a row).
+  defp group_cc?(t, effect, spell4, caster),
+    do:
+      Map.get(caster, :type) == :player and t.unit.guid != caster.guid and
+        Bitwise.band(Map.get(effect, :targetFlags) || 0, 4) != 0 and Map.get(t.unit, :alive?, true) and
+        AoeTargets.in_group?(Map.get(spell4, :id), t.unit)
 
   @doc """
   Does the activate spell `spell4_id` hold its player caster (`own_cc?/4`: a timed CCState row aimed

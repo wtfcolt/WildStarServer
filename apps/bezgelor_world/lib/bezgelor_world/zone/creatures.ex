@@ -527,7 +527,8 @@ defmodule BezgelorWorld.Zone.Creatures do
   # (16853, "Cage - Q4510 - Empty"), which the cage with the captive (16838) takes the place of (`VisibilityGates`).
   # The nine Pumera Training Pens of Wilderrun (39795), scan targets of the Scientist's "Torine Culture" (2341), are
   # Platforms in the capture too, most of them bound to the map's own pen.
-  @standing_platforms [33_300, 48_939, 16_853, 39_795]
+  # And Kendra Fellrock's cage in the Noxbane Prison Camp (17917, "Leave No Man Behind" 4799), bound to the map's own cage.
+  @standing_platforms [33_300, 48_939, 16_853, 39_795, 17_917]
   @plain_object_types [@mailbox, @bind_point, @instance_portal, @harvest_unit]
   # A harvest node's creature has no activate spell in the client's tables
   # (Creature2 spell4IdActivate00 = 0), so the client builds no "F" entry for it.
@@ -1633,6 +1634,8 @@ defmodule BezgelorWorld.Zone.Creatures do
               casting_until: nil,
               fixate: nil,
               threat_sent: nil,
+              # A pose a script carried it in is over (`CreatureCombat.script_pose/4`, `still: true`).
+              still: nil,
               # Its abilities' timers start again (Zone.CreatureAbilityRotation).
               ability_ready: nil,
               ability_last_at: nil,
@@ -3319,15 +3322,18 @@ defmodule BezgelorWorld.Zone.Creatures do
   #   - patrol_path_id: 123 - NexusForever entity_spline (Spline2 id + mode + speed)
   #   - spline_id: 123 - numeric spline ID from client Spline2.tbl data
   #   - auto_spline: true - opt-in: guess the nearest spline within 15 units
-  #   - wander: true - opt-in random wandering
+  #   - wander: true - opt-in random wandering; a number is how far from its place it goes (metres)
   # With none of these the creature stands still, like NexusForever spawns
   # without an entity_spline.
   # A creature walks (patrol, wander) at its model's walkLand speed unless its spawn says otherwise.
   defp build_ai_options(spawn_def, world_id, position) do
     walk = model_walk_speed(Map.get(spawn_def, :creature_id))
 
+    wander = Map.get(spawn_def, :wander, false)
+
     patrol_opts(spawn_def, world_id, position, walk) ++
-      [wander_enabled: Map.get(spawn_def, :wander, false)] ++
+      [wander_enabled: wander not in [false, nil]] ++
+      if(is_number(wander), do: [wander_range: wander / 1], else: []) ++
       if(walk, do: [wander_speed: walk], else: [])
   end
 
@@ -3405,6 +3411,25 @@ defmodule BezgelorWorld.Zone.Creatures do
 
       true ->
         []
+    end
+  end
+
+  @doc """
+  Sends a creature along client spline `spline_id` once, at `speed` (m/s), from the spline's point nearest to where it
+  stands (a script's `{:follow_spline, ...}`): at once, not at the next idle tick, which can be a second away. A spline
+  the client's tables do not have changes nothing.
+  """
+  @spec launch_spline(map(), non_neg_integer(), number()) :: map()
+  def launch_spline(%{entity: entity} = creature_state, spline_id, speed) do
+    with [_ | _] = opts <- table_spline_opts(spline_id, entity.position, 0, speed),
+         # (a one-shot spline starts at its first node by itself)
+         opts = Keyword.put(opts, :patrol_spline_elapsed, Spline.elapsed_beside(opts[:patrol_spline], entity.position)),
+         {:start_spline_patrol, ai, position} <- AI.tick(AI.new(entity.position, [wander_enabled: false] ++ opts), %{}) do
+      {_elapsed, t} = AI.spline_progress(ai, System.monotonic_time(:millisecond))
+      broadcast_entity_commands(entity.guid, CreatureMovement.spline_commands(ai.patrol_spline, t))
+      %{creature_state | ai: ai, entity: %{entity | position: position}} |> Map.put(:move, nil)
+    else
+      _ -> creature_state
     end
   end
 

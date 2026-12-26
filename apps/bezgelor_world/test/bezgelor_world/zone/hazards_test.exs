@@ -106,6 +106,7 @@ defmodule BezgelorWorld.Zone.HazardsTest do
         {36_198, "Eldan Security Beam of Exo-Lab 71", 167},
         {33_874, "Eldan Security Beam of Celestion", 167},
         {31_507, "Snap Trap", 167},
+        {49_808, "Wilderrun Trap", 166},
         {39_679, "Strain Mine of the Boiling Cauldron", 166},
         {52_367, "Elderoot Tendril", 167},
         {39_598, "falling rock", 167},
@@ -115,7 +116,8 @@ defmodule BezgelorWorld.Zone.HazardsTest do
         {48_281, "Cactoid of the Defile", 167},
         {39_170, "Strainpod of Vitara's Refuge", 166},
         {34_807, "Land Mine of the Volatile Field", 167},
-        {23_151, "Sunderstone Proximity Mine", 166}
+        {23_151, "Sunderstone Proximity Mine", 166},
+        {38_434, "Soulrot Canister of Kel Ulgar", 167}
       ] do
     test "the #{name} (#{creature_id}) hurts a player who walks into it", %{
       zone: zone,
@@ -145,10 +147,12 @@ defmodule BezgelorWorld.Zone.HazardsTest do
     end
   end
 
-  # Hazards whose spell no table links to the unit: the spell's base is named for it (#1955, #2067):
+  # Hazards whose spell no table links to the unit: the spell's base is named for it (#1955, #2067, #3644):
   # the unit's name, then the base's name.
   @named_by_base %{
+    49_808 => {"Wilderrun - Wilderrun Trap", "Wilderrun Trap"},
     34_807 => {"Q7149 - Landmine", "Land Mine Proximity"},
+    38_434 => {"Wilderrun - 2 - Q7907 - Soulrot Survivor - Soulrot Canister", "Soulrot Mist"},
     39_170 => {"Strainpod", "Strainpod Proximity"},
     39_679 => {"Strain Mine", "Strain Mine"},
     23_151 => {"Whitevale - Tract 2 - Q5450 - Q5451 - Ch236", "Sunderstone Mine Explosion"}
@@ -169,6 +173,14 @@ defmodule BezgelorWorld.Zone.HazardsTest do
           assert BezgelorData.Names.text(base.localizedTextIdName) == base_name
       end
     end
+  end
+
+  test "every standing hazard is shown with the unit, and every standing aura strikes or gives air" do
+    standing = for {id, %{standing: true, spell: spell}} <- Hazards.all(), into: %{}, do: {id, spell}
+    air = BezgelorWorld.Zone.AirCircles.units()
+    assert Map.keys(standing) -- air == Map.keys(standing)
+    assert standing == Map.drop(BezgelorData.StandingAuras.all(), air)
+    assert Enum.all?(air, &BezgelorData.StandingAuras.get/1)
   end
 
   # The client draws a TelegraphDamage row with targetTypeFlags 0 or 0x2 and neither 0x1000 nor
@@ -233,12 +245,68 @@ defmodule BezgelorWorld.Zone.HazardsTest do
     {state, players}
   end
 
+  # The Wilderrun Trap (#1912) holds for 3.5 s and is ready again 25 s after it sprang.
+  test "a trap leaves the player it caught alone until they have left it, and catches others meanwhile" do
+    {trap, near} = in_reach(49_808, {1000.5, 10.0, 1000.0})
+    away = put_in(near[@player][:position], {1006.0, 10.0, 1000.0})
+    other = EntityId.player(93)
+
+    assert {caught, [{_, %{target_id: @player}}]} = Hazards.cast(trap, near, 0)
+    assert {caught, []} = Hazards.cast(caught, near, 20_000)
+    assert {caught, []} = Hazards.cast(caught, near, 900_000)
+
+    both = Map.put(near, other, near[@player])
+    assert {_, [{_, %{target_id: ^other}}]} = Hazards.cast(caught, both, 900_000)
+
+    # Steps off while it could not spring yet, and back at once: it is not caught again before the 25 s are up.
+    for ms <- [19_000, 20_000, 24_999] do
+      {caught, [_]} = Hazards.cast(trap, near, 0)
+      {free, []} = Hazards.cast(caught, away, 12_000)
+      assert {_, []} = Hazards.cast(free, near, ms), "caught again #{ms} ms after it sprang"
+    end
+
+    {caught, [_]} = Hazards.cast(trap, near, 0)
+    {free, []} = Hazards.cast(caught, away, 12_000)
+    assert {_, [{_, %{target_id: @player}}]} = Hazards.cast(free, near, 25_000)
+  end
+
+  # The trap is a plant drawn as an attached effect: the unit is an invisible box with no pose of its own, so it never
+  # sends one. Its size is its model's 1 m hit radius at modelScale 1.4.
+  test "the Wilderrun Trap is a plant with no pose, and reaches 1.4 m plus the player's own radius" do
+    hazard = Hazards.all()[49_808]
+    assert hazard.reach == 1.4
+    assert hazard.every_ms == 25_000
+
+    {trap, near} = in_reach(49_808, {1000.5, 10.0, 1000.0})
+    at = fn distance -> put_in(near[@player][:position], {1000.5 + distance, 10.0, 1000.0}) end
+
+    # (the walker's own 0.5 m hit radius counts too: caught at 1.89 m, left alone at 1.91 m)
+    assert {^trap, []} = Hazards.cast(trap, at.(1.91), 0)
+    assert {_, [{_, %{target_id: @player}}]} = Hazards.cast(trap, at.(1.89), 0)
+  end
+
   test "a trap that pulls leaves alone who stands more than 1 m above or below it" do
     {trap, near} = in_reach(31_507, {1000.5, 10.0, 1000.0})
     at_height = fn y -> put_in(near[@player][:position], {1000.0, y, 1000.0}) end
 
     for y <- [9.1, 10.9], do: assert({_, [_]} = Hazards.cast(trap, at_height.(y), 0))
     for y <- [8.9, 11.1], do: assert({^trap, []} = Hazards.cast(trap, at_height.(y), 0))
+  end
+
+  # The Soulrot Mist (#3644): a canister is out of the view of the player who destroyed it for a while, also when it has come
+  # back for the others.
+  test "the mist spares who does not see its canister or is still loading, also when somebody else sets the tick off" do
+    {canister, near} = in_reach(38_434, {1000.5, 10.0, 1000.0})
+    guid = canister.entity.guid
+    {unseeing, loading} = {EntityId.player(93), EntityId.player(94)}
+
+    blind = Map.put(near[@player], :unseen, [guid])
+    assert {^canister, []} = Hazards.cast(canister, %{unseeing => blind}, 0)
+
+    players = Map.merge(near, %{unseeing => blind, loading => Map.put(near[@player], :arriving?, true)})
+    assert {_, [{^guid, %{blast: true, max_height: 3.0, aura_tick_of: _}}]} = Hazards.cast(canister, players, 0)
+    assert {spared, []} = Hazards.blast(canister, players, 0)
+    assert Enum.sort(spared) == Enum.sort([unseeing, loading])
   end
 
   # The Sunderstone mine (#1139): its warning (72840) when a player comes near, its blast (29856) 2 s later.

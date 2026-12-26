@@ -343,7 +343,7 @@ defmodule BezgelorWorld.Script.CrimelordsZoneTest do
       zone = adventure_zone()
       _player = join(zone, position: {4650.0, -934.0, -230.0})
       finish_intro(zone)
-      assert public_events(zone)[146].vote != nil or true
+      step_until(zone, fn -> match?(%{id: 24}, public_events(zone)[146].vote) end, "the players are asked")
       signal(zone, "vote", {24, 2})
       step_until(zone, fn -> map_state(zone).flow.gang == "protostar" and public_events(zone)[294] end, "the Protostar line begins")
       assert status_of(zone, 146, 315) == :succeeded

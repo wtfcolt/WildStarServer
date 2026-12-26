@@ -49,6 +49,7 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
     ResidenceSteps,
     ScanSteps,
     StarterItems,
+    StepPlaces,
     Store
   }
 
@@ -1031,7 +1032,8 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
     # (A step whose item the use leaves as loot moves at the pickup: `use_drops/3`, `virtual_looted/4`.)
     match? = fn quest_id, o ->
       ObjectiveRules.matches?(o, event, groups) and imbuement_worn?(info, quest_id) and
-        not (kind == :activate and KillDrops.use_leaves?(o, creature_id))
+        not (kind == :activate and KillDrops.use_leaves?(o, creature_id)) and
+        not StepPlaces.elsewhere?(o.id, unit_key)
     end
 
     {info, out} = credit_unit(info, kind, creature_id, match?, unit_key, checklist_bit)
@@ -1093,7 +1095,7 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
   defp credit_unit(info, kind, creature_id, match?, unit_key, checklist_bit) do
     # A kill carries its creature: a dynamic kill objective weighs it by the creature's
     # rank, its XpMultiplier (`BezgelorWorld.Quest.KillCredit`); everything else counts it as 1, but for a used
-    # object that holds several of a virtual item (`ObjectiveRules.pieces/1`, `KillDrops.collected_pieces/2`).
+    # object that holds several (`ObjectiveRules.pieces/1`, `KillDrops.collected_pieces/2`).
     progress = if kind == :kill, do: {:kill, creature_id}, else: use_progress(creature_id)
 
     result =
@@ -3024,16 +3026,22 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
   end
 
   # The Eldan Power Controller and the Eldan Fail-Safe of "Terminated!" (5696); the Molecular Reconstructor and the
-  # Mutagenic Deconstructor of "Symptoms May Include" (7754).
-  @kept_when_used [24_931, 24_934, 39_272, 39_273]
+  # Mutagenic Deconstructor of "Symptoms May Include" (7754); the Eldan Control Panel, the Eldan Switch, the Eldan Circuit and the
+  # Caretaker of "Closing the Circuit" (4825).
+  @kept_when_used [24_931, 24_934, 39_272, 39_273, 19_368, 19_369, 19_379, 23_593]
 
   @doc """
   Does the unit stay in the view of the player who has used it and has nothing left to do with it? The two consoles of
   "Terminated!" (5696) do in the recording of the quest: the client draws each done by a gate of its own (Creature2
   `prerequisiteIdPriority00`: 8346, the first step of 5696; 12091, the quest achieved), and it offers no use of them.
-  So do the two panels of "Symptoms May Include" (7754) in the recording of that quest, until after the hand-in.
+  So do the two panels of "Symptoms May Include" (7754) in the recording of that quest, until after the hand-in, and the
+  switch, the circuit, the panel and the Caretaker of "Closing the Circuit" (4825) in that of theirs (7031, 7032 and 7846),
+  the Caretaker with its last line over it.
   """
   @spec kept_when_used?(non_neg_integer()) :: boolean()
+  # The Fence Control Panels and Kendra's cage of "Leave No Man Behind" (4799): in the recording of the quest the used
+  # panels stay lit at their pens and the cage stays, open (its Creature2 animation priorities read the step).
+  def kept_when_used?(creature_id) when creature_id in [22_429, 17_917], do: true
   def kept_when_used?(creature_id), do: creature_id in @kept_when_used
 
   @doc """
@@ -3079,10 +3087,16 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
     end
   end
 
-  @doc "Has the unit `unit_key` a live record in any quest of the player's log (`quest.used_units`)?"
+  @doc """
+  Has the unit `unit_key` a live record in any quest of the player's log (`quest.used_units`), or is it the unit of a
+  step's own place whose step is done (`StepPlaces.done?/2`: a journal of "A Rose Forgotten", also for who joined its
+  wave defence without reading it)?
+  """
   @spec unit_recorded?(map(), term()) :: boolean()
   def unit_recorded?(info, unit_key),
-    do: Enum.any?(log(info).quests, fn {_id, quest} -> QuestLog.unit_recorded?(quest, unit_key) end)
+    do:
+      Enum.any?(log(info).quests, fn {_id, quest} -> QuestLog.unit_recorded?(quest, unit_key) end) or
+        StepPlaces.done?(log(info), unit_key)
 
   @doc """
   The virtual items using `creature_id` drops for the player: those of the active steps of their
@@ -3212,6 +3226,7 @@ defmodule BezgelorWorld.Zone.PlayerQuests do
         |> Enum.any?(fn {o, index} ->
           Enum.at(quest.objectives, index, 0) < Info.max_progress(o) and
             not Info.checklist_follower?(o, info_q.objectives) and
+            not StepPlaces.elsewhere?(o.id, unit_key) and
             (((Info.counts_again?(o) or not QuestLog.unit_used?(quest, o.id, unit_key)) and
                 (ObjectiveRules.matches?(o, {:activate, creature_id}, groups) or
                    BezgelorWorld.Escorts.ride_vehicle(o.id) == creature_id)) or

@@ -95,6 +95,7 @@ defmodule BezgelorWorld.Zone.Instance do
   alias BezgelorWorld.Zone.PlayerPaths
   alias BezgelorWorld.Zone.Discoveries
   alias BezgelorWorld.Zone.ReachLog
+  alias BezgelorWorld.Zone.AirCircles
   alias BezgelorWorld.Zone.SpeedPads
   alias BezgelorWorld.Zone.Summons
   alias BezgelorWorld.Zone.Traps
@@ -2729,10 +2730,11 @@ defmodule BezgelorWorld.Zone.Instance do
 
       in_reach and match?({:item, _}, source) ->
         {:item, item_ids} = source
-        {:noreply, cast_quest_item(state, guid, info.character, request, item_ids)}
+        {:noreply, cast_quest_item(state, guid, info.character, Map.put(request, :objective_ability, true), item_ids)}
 
       allowed and in_reach ->
-        handle_cast({:cast_spell, guid, at_step_unit(state, guid, request)}, state)
+        request = state |> at_step_unit(guid, request) |> Map.put(:objective_ability, true)
+        handle_cast({:cast_spell, guid, request}, state)
 
       allowed and spell4_id == @aggression_enhancer ->
         refuse_cast(state, guid, request, @cast_result_spell_prerequisites)
@@ -7306,6 +7308,8 @@ defmodule BezgelorWorld.Zone.Instance do
 
     if rem(n, @idle_ticks) == 0, do: GroupHooks.report(state)
     state = if rem(n, @resource_ticks) == 0, do: regenerate_resources(state), else: state
+    # Swimmers who come into a circle of air or leave one (Zone.AirCircles), before their breath is looked at.
+    state = AirCircles.tick(state, now, air_circle_ops(now))
     # Swimmers' breath, once a second (Zone.Breath): only players in the water or with a meter.
     state =
       if rem(n, @idle_ticks) == 0,
@@ -7332,6 +7336,22 @@ defmodule BezgelorWorld.Zone.Instance do
     state = TickPhases.finish(state, started_us, t0, t1, t2, t3, t4, t5, t6, t7, t8)
     {:noreply, state}
   end
+
+  defp air_circle_ops(now),
+    do: %{
+      cast: fn state, unit, request ->
+        update_creature_caster(state, unit, &Caster.cast(&1, request, &2, now))
+      end,
+      remove: fn state, guid, cast_id ->
+        aura_action(state, guid, {:remove_auras, guid, {:cast_id, cast_id}, :removed, []})
+      end,
+      show: fn state, guid, %module{} = packet ->
+        with %{connection: connection} <- state.player_info[guid] do
+          {:ok, writer} = module.write(packet, PacketWriter.new())
+          Connection.send_packet(connection, module.opcode(), PacketWriter.to_binary(writer))
+        end
+      end
+    }
 
   defp combat_players(state) do
     for {guid, info} <- state.player_info,
@@ -10329,6 +10349,9 @@ defmodule BezgelorWorld.Zone.Instance do
         max(round((entity.max_health || 1) * fraction), 1)
       end)
 
+  # How long the blasts of mines and mists spare a player who just woke up (designed).
+  @wake_respite_ms 5_000
+
   # The death record (`ghost`) says the player is dead, not its health: a corpse something
   # healed (a level up while dead did, E6) is still woken rather than left dead while the
   # wake is logged.
@@ -10377,6 +10400,9 @@ defmodule BezgelorWorld.Zone.Instance do
 
       # What the worn items give and a change while dead did not (an imbuement finished by the party's kill).
       state = BezgelorWorld.EquipmentRefresh.sync_set_spells(put_in(state.player_info[guid].ghost, nil), guid)
+
+      # Wake Here wakes the player where they fell, maybe in a mist or beside a mine: time to walk out (Zone.Hazards `blast/3`).
+      state = update_player_info(state, guid, &Map.put(&1, :blast_respite_until, now() + @wake_respite_ms))
 
       # The auras of the event and of the place, and the scripts': a dead player who changed zone could cast none.
       send(self(), {:live_event_auras, guid})
@@ -10706,6 +10732,11 @@ defmodule BezgelorWorld.Zone.Instance do
     |> Map.put(
       :spell_immunities,
       BezgelorWorld.Spell.Auras.spell_immunities(Map.get(info, :auras, %{}))
+    )
+    # The spells that leave it alone for a while after they controlled it (a snowball).
+    |> Map.put(
+      :cc_rests,
+      BezgelorWorld.Spell.DiminishingReturns.resting(Map.get(info, :cc_dr, %{}), at)
     )
     |> Map.put(:absorb, List.first(absorb_pools, 0))
     |> Map.put(:absorb_pools, absorb_pools)
@@ -12766,6 +12797,8 @@ defmodule BezgelorWorld.Zone.Instance do
          creature when not is_nil(creature) <- Creatures.get(state.zone_creatures, unit_id, now()),
          creature_id when is_integer(creature_id) <- creature_id_of(creature),
          %{} = entry <- ObjectiveTeleports.exit_unit(creature_id, quests),
+         # (an agent strikes the player down first: the script takes them to the entry's place)
+         false <- BezgelorWorld.Scripts.AvrasLair.agent?(creature_id),
          false <- BezgelorWorld.Zone.PlayerChallenges.active?(state, guid, entry.challenge) do
       faction = Map.get(info[:character] || %{}, :faction_id)
 
@@ -13255,7 +13288,9 @@ defmodule BezgelorWorld.Zone.Instance do
 
     # (Only a quest spell can have spent a unit: an ordinary ability hit hides nothing.)
     if(quest_spell?, do: units, else: [])
-    |> Enum.reject(fn {target, _id} -> foe?(state, guid, target, spell4_id) end)
+    |> Enum.reject(fn {target, _id} ->
+      foe?(state, guid, target, spell4_id) or takes_target_away?(spell4_id)
+    end)
     |> Enum.reduce(state, fn {target, _id}, state -> hide_spent_unit(state, guid, target) end)
   end
 
@@ -13281,6 +13316,19 @@ defmodule BezgelorWorld.Zone.Instance do
     else
       _ -> false
     end
+  end
+
+  # Does the spell itself take the unit it hits away, a moment later (a DespawnUnit row on its primary target with a delay)?
+  # Then the unit stays until that moment, for the player who hit it too: the Soulrot Canister stands while the Lopp
+  # Grenade flies and goes 1.2 s on, in the blast ("Soulrot Survivor" 7907, Spell4 69084; seen in a retail recording,
+  # https://www.youtube.com/watch?v=TgZX9iYvPZw&t=1763). Taken out of view at the hit, it was gone before the grenade came.
+  @despawn_effect 0x61
+  @primary_target 0x2
+  defp takes_target_away?(spell4_id) do
+    spell_row?(spell4_id, fn row ->
+      Map.get(row, :effectType) == @despawn_effect and (Map.get(row, :delayTime) || 0) > 0 and
+        Bitwise.band(Map.get(row, :targetFlags) || 0, @primary_target) != 0
+    end)
   end
 
   # Does the quest's spell do damage (Spell4Effects effectType 8), or the ability the player casts for it? Tinder

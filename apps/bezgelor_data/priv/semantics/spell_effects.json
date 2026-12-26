@@ -2300,9 +2300,9 @@
         {
           "where": "apps/bezgelor_world/lib/bezgelor_world/spell/aura_effects.ex",
           "match": "@scene_spells",
-          "ids": [57750, 62968],
+          "ids": [28992, 57750, 62968],
           "issue": "#268",
-          "reason": "Designed: the two flavor spells the script of Hycrest's intro puts on its players while the Caretaker speaks. Their crowd control row lands on the player that casts it, and no persistence prerequisite takes either off: the script does (docs/design/designed-values.md). No column of the client's tables marks a spell as held by a scene."
+          "reason": "Designed: the two flavor spells the script of Hycrest's intro puts on its players while the Caretaker speaks, and the blow of The Emissary (28992, issue #3576). Their crowd control row lands on the player that casts it, and no persistence prerequisite takes them off: the script does (docs/design/designed-values.md). No column of the client's tables marks a spell as held by a scene."
         },
         {
           "where": "apps/bezgelor_world/lib/bezgelor_world/spell/aura_effects.ex",

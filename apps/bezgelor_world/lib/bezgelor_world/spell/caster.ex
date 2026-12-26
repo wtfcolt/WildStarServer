@@ -212,6 +212,7 @@ defmodule BezgelorWorld.Spell.Caster do
 
   alias BezgelorProtocol.Packets.World.{
     ServerCombatLog,
+    ServerSpellBuffRemove,
     ServerSpellCastResult,
     ServerSpellConfirmCast,
     ServerSpellCooldownStart,
@@ -651,7 +652,7 @@ defmodule BezgelorWorld.Spell.Caster do
 
       {caster, channel_actions} = end_channels(caster, spell4, cast_request, unit, now)
 
-      cast_id = next_cast_id()
+      cast_id = Map.get(cast_request, :aura_tick_of) || next_cast_id()
       {caster, actions} = start(caster, spell4, cast_request, unit, now, cast_id)
       {caster, charge_actions} = use_charge(caster, spell4, cast_request, unit, now)
 
@@ -2284,6 +2285,20 @@ defmodule BezgelorWorld.Spell.Caster do
 
   defp field_step(cast, _now), do: cast
 
+  # A cast that is one tick of an aura its unit has carried since it stands there (`BezgelorData.StandingAuras`; the request's
+  # `aura_tick_of` is the id the client knows that aura by). The client was shown it with the unit
+  # (`BezgelorProtocol.CreatureView`), so the tick sends no ServerSpellStart and no ServerSpellFinish, and a
+  # ServerSpellGo only when it reaches somebody. It strikes players and units a player owns.
+  defp aura_tick?(request), do: is_integer(Map.get(request, :aura_tick_of))
+
+  defp aura_strikes?(%{aura_takes: guids}, guid, _unit) when is_list(guids), do: guid in guids
+  defp aura_strikes?(_cast, _guid, unit), do: Faction.player_side?(unit)
+
+  defp struck_entries_gone(_cast_id, []), do: []
+
+  defp struck_entries_gone(cast_id, guids),
+    do: [{:to_all, :server_spell_buff_remove, encode(%ServerSpellBuffRemove{server_unique_id: cast_id, targets: guids})}]
+
   # The tick of a field: the shortest tickTime of its periodic Damage, Transference and area Proxy rows (0: none).
   defp field_tick(spell4) do
     spell4.id
@@ -2845,6 +2860,16 @@ defmodule BezgelorWorld.Spell.Caster do
             not last? ->
               {caster, [{:schedule, max(Enum.at(steps, index + 1).at - step.at, 0), cast_id}]}
 
+            # (the aura goes on, so its cast has no ServerSpellFinish; its entry on whom it struck ends here, or the client
+            # would keep it there after they left the circle: the row lasts until it is removed)
+            # (one that is for somebody stays on them: `aura_takes`)
+            Map.get(cast, :aura_tick) == true and is_list(Map.get(cast, :aura_takes)) ->
+              {caster, []}
+
+            Map.get(cast, :aura_tick) == true ->
+              struck = for %{unit_id: guid} <- infos, guid != unit.guid, do: guid
+              {caster, struck_entries_gone(cast_id, struck)}
+
             # (a script's `hold_finish_ms` holds a proxied cast's Finish too: Wrathbone's Magma Rock circle, 77000, a
             # proxy of his cast, was taken down at its last execution, before the rock landed, a tester, 2026-12-11)
             Map.get(cast, :kind, :single) != :single and script_finish_hold(cast) == [] ->
@@ -2896,9 +2921,10 @@ defmodule BezgelorWorld.Spell.Caster do
   # The attack an execution is part of, for the deflects that are counted by attack
   # (`ForcedAction.spend_deflect/3`): a cast with its phases, its damage rows and the casts it
   # proxies are one, each pulse of a channel or a held cast is one of its own (as for the attack
-  # from stealth, `opener`). Designed (docs/design/designed-values.md, Sentinel).
+  # from stealth, `opener`). A tick of an aura a unit always carries is such a pulse: all its ticks have one cast id.
+  # Designed (docs/design/designed-values.md, Sentinel).
   defp attack(cast, cast_id, unit, now) do
-    if cast.kind == :channel or repeats?(cast),
+    if cast.kind == :channel or repeats?(cast) or Map.get(cast, :aura_tick) == true,
       do: {unit.guid, cast_id, now},
       else: Map.get(cast, :attack) || {unit.guid, cast_id}
   end
@@ -4843,6 +4869,16 @@ defmodule BezgelorWorld.Spell.Caster do
       paces_channel: if(paces_builder?(spell4, request), do: @gcd_own)
     }
 
+    # One tick of an aura its unit always carries (`aura_tick?/1`): the tick of a field that began long ago (`field_step/2`,
+    # `field_row/3`, `go_packet/3`). It strikes only players and units a player owns; with `aura_takes` the players named
+    # there, who keep what it does to them until it is taken off them (`Zone.AirCircles`).
+    cast = Map.merge(cast, %{aura_tick: aura_tick?(request), aura_takes: Map.get(request, :aura_takes)})
+
+    cast =
+      if cast.aura_tick,
+        do: Map.merge(cast, %{field: true, field_until: now, went: true, quiet_repeats: true}),
+        else: cast
+
     channel = starting_channel(spell4)
 
     global_cooldowns =
@@ -4935,13 +4971,17 @@ defmodule BezgelorWorld.Spell.Caster do
           if start_telegraphs != [] and not Map.get(request, :track, false), do: [{:hold_facing, yaw(unit)}], else: []
       end
 
-    if start_telegraphs != [],
+    if start_telegraphs != [] and not cast.aura_tick,
       do: log_telegraph_start(unit, cast_id, spell4, request, start_telegraphs)
 
+    # (the aura already lies round its unit: nothing turns and nothing starts)
+    begins =
+      if cast.aura_tick,
+        do: [],
+        else: hold ++ spawn ++ start_packets(start_request, cast_id, unit, start_telegraphs, start_packet)
+
     {caster,
-     hold ++
-       spawn ++
-       start_packets(start_request, cast_id, unit, start_telegraphs, start_packet) ++
+     begins ++
        started ++
        [{:schedule, if(csi?, do: @csi_open_limit_ms, else: hd(schedule.steps).at), cast_id}]}
   end
@@ -5299,7 +5339,7 @@ defmodule BezgelorWorld.Spell.Caster do
 
   # The probe's casts at a unit (`as_shown/3`) name that unit: a recording shows Clone's beam run from the probe to
   # the detonator and the red glow on the detonator (target visual 12819). With the caster named, the probe glowed itself.
-  defp primary_target(unit, request), do: probe_aim(unit, request) || unit.guid
+  defp primary_target(unit, request), do: probe_aim(unit, request) || ability_aim(unit, request) || unit.guid
 
   # The unit a press of the probe's bar is aimed at, for a spell that takes one (Clone 32888, Create Projection 33665),
   # or nil: the press of Detonate, a "Self" spell, carries whatever unit is selected too.
@@ -5314,6 +5354,20 @@ defmodule BezgelorWorld.Spell.Caster do
   end
 
   defp probe_aim(_unit, _request), do: nil
+
+  # The unit a quest ability is pressed at (ClientCastObjectiveAbility, for a spell whose target mechanic is a unit), or nil. The
+  # client flies the spell's missile to the primary target and plays the target visuals on it: with the player named, the
+  # Lopp Grenade (69084) went up over the thrower and did not burst on the canister ("Soulrot Survivor" 7907; a retail
+  # recording, https://www.youtube.com/watch?v=TgZX9iYvPZw&t=1764, against a client test, 2026-12-26). A row the client draws on
+  # the target lies round that unit too (`aimed_at/2`): the 5 m circle of the Sticky Grenade 29855.
+  defp ability_aim(%{guid: guid}, %{objective_ability: true, spell4_id: id, target_id: target})
+       when is_integer(target) and target > 0 and target != guid do
+    with {:ok, spell4} <- Store.get(:spells, id), @target_type_unit <- Store.spell4_target_type(spell4),
+      do: target,
+      else: (_ -> nil)
+  end
+
+  defp ability_aim(_unit, _request), do: nil
 
   # The class mechanic's alternate spell (Spell4.spell4IdMechanicAlternateSpell):
   # a Spellslinger under Spell Surge (a spell of spell group 615, its buff)
@@ -5646,6 +5700,12 @@ defmodule BezgelorWorld.Spell.Caster do
               end
             ),
           do: {t, candidate.guid, target(@target_telegraph, candidate)}
+
+    # The tick of an aura a unit always carries strikes players and units a player owns only (`aura_tick?/1`).
+    telegraphed =
+      if Map.get(cast, :aura_tick) == true,
+        do: Enum.filter(telegraphed, fn {_t, guid, target} -> aura_strikes?(cast, guid, target.unit) end),
+        else: telegraphed
 
     # "Yourself or an ally" (Triage, Runic Healing, the Esper's banners): the caster is one of the units such an
     # area chooses from, the only one when nobody else is near (Spell.AoeTargets `counts_caster/2`, GitHub #2777).
@@ -6573,7 +6633,7 @@ defmodule BezgelorWorld.Spell.Caster do
       # SetBusy and DespawnUnit (NexusForever has no handler): the unit a creature spell lands on
       # is marked busy / leaves (Spell.UnitEffects has the evidence; Zone.Instance applies them).
       type in UnitEffects.types() ->
-        {targets, actions ++ UnitEffects.actions(effect, targets), proxies}
+        {with_leaving(targets, effect, caster_unit, world), actions ++ UnitEffects.actions(effect, targets), proxies}
 
       # SummonTrap (NexusForever has no handler): a trap unit where the row lands (Tether Mine at
       # its field unit) that casts its spell for the caster when a foe comes near (Spell.Traps).
@@ -9322,6 +9382,19 @@ defmodule BezgelorWorld.Spell.Caster do
 
   defp visual_target(targets, _cast, _spell4, _world), do: targets
 
+  # A unit that a player's spell takes away (a DespawnUnit row on it) is hit, also when the spell does nothing else to it: the
+  # row is listed on it in the Go, for the client plays a spell's target visuals only on a unit the Go lists. The Lopp
+  # Grenade (69084) has no other row that is listed ("Soulrot Survivor" 7907).
+  defp with_leaving(targets, %{effectType: @effect_despawn_unit} = effect, %{type: :player}, world) do
+    Enum.map(targets, fn t ->
+      if Bitwise.band(t.flags, Map.get(effect, :targetFlags) || 0) != 0 and Map.get(t.unit, :type) == :creature,
+        do: %{t | effects: t.effects ++ [%{entry: effect, effect_unique_id: next_effect_id(world)}]},
+        else: t
+    end)
+  end
+
+  defp with_leaving(targets, _effect, _caster_unit, _world), do: targets
+
   defp timed_rows(target, %{visual_ms: ms}, spell4, world) when is_integer(ms) do
     rows =
       for row <- Store.get_spell4_effects(spell4.id),
@@ -9708,10 +9781,11 @@ defmodule BezgelorWorld.Spell.Caster do
   # the caster as caster (0x1) and the unit as primary target (0x2) where it stands. Naming only
   # the caster (0x2 in the start, 0x3 in the Go) made the client draw the spell's target rows
   # (TelegraphDamage targetTypeFlags 0x2) under the player, and a start without 0x1 played none of
-  # the spell's caster visuals (Spell4Visual targetTypeFlags 0x1), such as its sound. A probe's press at a unit (`as_shown/3`) is
-  # aimed at it too, but its start names the caster alone: the press does not say where the unit stands. The unit or nil.
+  # the spell's caster visuals (Spell4Visual targetTypeFlags 0x1), such as its sound. A probe's press at a unit (`as_shown/3`)
+  # and a quest ability's (`ability_aim/2`) are aimed at it too, but the start names the caster alone: the press does not say
+  # where the unit stands. The unit or nil.
   defp aimed_at(%{type: :player, guid: guid} = unit, request) do
-    with true <- not user_initiated?(request) or probe_aim(unit, request) != nil,
+    with true <- not user_initiated?(request) or (probe_aim(unit, request) || ability_aim(unit, request)) != nil,
          false <- Map.has_key?(request, :field_unit) and not Map.get(request, :places_field_unit, false),
          target when is_integer(target) and target > 0 and target != guid <- Map.get(request, :target_id) do
       target

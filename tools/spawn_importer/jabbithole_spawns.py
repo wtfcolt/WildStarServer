@@ -797,6 +797,14 @@ WRONG_ROWS = [
                               "7069 brings; the archive saw the quest's own (34055) under the same name"),
     (1658, 33997, None, None, "the Rime Hide Scroungers are the attackers of the same defence: all four places lie within "
                               "55 m of its flare"),
+    (2997, 36412, 36985, (-28100.0, -28000.0), "\"Rations Flare 2\" of 7442 and 7443, which the archive merged with the "
+     "first by its name: a recording of the thieves' holdout (event 388) is at the western flare, and that event's crates "
+     "(37015) are \"Holdout 2\""),
+    (2997, 36399, None, None, "\"Holdout\": an attacker of the wave defences of 7442 and 7443, which bring it"),
+    (2997, 36400, None, None, "\"Holdout\": the same"),
+    (2997, 36401, None, None, "\"Holdout\": the same"),
+    (2997, 36402, None, None, "\"Holdout\": the same"),
+    (2997, 36403, None, None, "\"Daily Rations - Holdout\": the crates the same defences bring"),
     (2997, 36379, None, None, "\"Q7488_SurgeBeacon\": the beacon a player has placed (BezgelorWorld.Scripts.SurgeBeacons); a "
                               "recording shows none on either overlook before the use"),
     (2979, 53480, None, None, "the adventure hub's 70221, which tools/designed_spawns puts on quest 9956's four "
@@ -812,6 +820,11 @@ EMPTY_PLACES = [
      "had set up there goes, the skitters stay"),
     (1658, -28123.3, -29281.5, 17.0, {34062}, "the ring of the wave defence of 7068 and 7069: three recordings (see "
      "designed_quest_holdouts.json) show the ground round the signal flare empty before it is used"),
+    (2997, -22140.9, -28025.6, 17.5, {36985, 56728, 56730}, "the western drop zone of 7442 and 7443: recordings (see "
+     "designed_quest_holdouts.json) show the ground round the flare empty before it is lit"),
+    (2997, -22132.0, -28006.0, 3.0, set(), "a Tether Anchor, which a player had set, beside the same drop zone"),
+    (2997, -22003.8, -27950.8, 20.0, {36001, 36412, 36896, 37025, 16341, 56728, 56730}, "the eastern drop zone, as the western one: what "
+     "players had set up there and in the cave below goes, and a Palehusk Snapper; the cave's own units stay"),
     (2997, -22782.0, -28485.0, 24.0, {31934, 36382}, "the stairs before the World Destroyer Control Panel, its platform and "
      "the ground below them, where the wave defence of 7488 comes in: a recording (see docs/design/designed-values.md) shows "
      "nobody there before the panel is used, and nothing of what players had set up"),

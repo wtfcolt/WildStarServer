@@ -1574,6 +1574,10 @@ defmodule BezgelorWorld.Zone.CreatureCombat do
       else: speed
   end
 
+  @doc "The pace a creature runs at now, less the strongest Snare on it (m/s)."
+  @spec running_pace(map(), integer()) :: float()
+  def running_pace(c, now), do: run_speed(c, profile(c), now)
+
   # Its own pace: a script's (`{:set_run_speed, ...}`, an encounter's `run_speed`), else its model's.
   defp base_run_speed(c, profile), do: Map.get(c, :run_speed) || profile.run_speed
 

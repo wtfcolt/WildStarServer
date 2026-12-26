@@ -8882,7 +8882,6 @@
   "61395": {"guesses":[{"what":"drops"}]},
   "61396": {"guesses":[{"what":"drops"}]},
   "61412": {"guesses":[{"what":"drops"}]},
-  "61415": {"quest_spawn":true,"guesses":[],"placed":[1,2],"name":{"text_id":577401}},
   "61416": {"guesses":[{"what":"drops"}]},
   "61417": {"instance":"ultimate-protogames","encounter":{"text_id":577411,"note":"football"},"name":{"text_id":577411,"note":"football"},"guesses":[{"what":"the fight as a whole","basis":"derived (spells, telegraphs, absorb shield, fumble, endzone and lineman units) / reference (health, ability names, the football rule) / guess (cadence, phase..."},{"what":"the fight as a whole","basis":"Swipe and Tackle; Going All The Way every 45 s; two linemen"},{"what":"the fight as a whole","basis":"special teams join (Self-Destruct, Force Fumble)"},{"what":"the fight as a whole","basis":"Strength In Numbers: more linemen, faster charges"},{"what":{"text_id":145760},"basis":"derived (spell: 20 m circle, 1.5 s cast, forced move) / reference (name) / guess (cadence); Spell4 71240 \"e2675 - Hut-Hut - Tackle\""},{"what":{"text_id":447361},"basis":"derived (spell: a 25 m aura, +25% damage dealt, 75% less damage taken near his linemen) / guess (applied at the pull);"},{"what":"Linemen","basis":"derived (creature) / guess (two at the pull); Creature2 61691 \"Team Evil Lineman\""}],"placed":[1,1]},
   "61418": {"guesses":[{"what":"drops"}]},
