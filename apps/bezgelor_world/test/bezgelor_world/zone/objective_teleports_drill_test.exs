@@ -30,6 +30,7 @@ defmodule BezgelorWorld.Zone.ObjectiveTeleportsDrillTest do
   alias BezgelorData.Store
   alias BezgelorWorld.{Instances, ObjectiveTeleports, Teleporters}
   alias BezgelorWorld.Quest.{Info, MemoryStore}
+  alias BezgelorWorld.Scripts.MutuallyAssuredDestruction
   alias BezgelorWorld.Test.SpellPacketDecode
   alias BezgelorWorld.Zone.{Instance, InstanceSupervisor}
 
@@ -43,7 +44,7 @@ defmodule BezgelorWorld.Zone.ObjectiveTeleportsDrillTest do
   @activate_entity 12
 
   # Steps a cutscene does, with nothing to use and nowhere to walk: "Escape from the Terraformer" of Mutually
-  # Assured Destruction (`BezgelorWorld.Scripts.MutuallyAssuredDestruction`), begun at the Terraformer (its marker,
+  # Assured Destruction (`MutuallyAssuredDestruction`), begun at the Terraformer (its marker,
   # WorldLocation2 17881, on 13691 only) in the Blasted Fields. The move comes when the client reports the scene's end.
   @scenes %{13_691 => 17_881, 13_692 => 17_881}
   @scene_ended 3
@@ -277,8 +278,15 @@ defmodule BezgelorWorld.Zone.ObjectiveTeleportsDrillTest do
     end
   end
 
-  defp zone_for(world) do
-    zone = start_zone(world_id: world, instance_id: 800_000 + System.unique_integer([:positive]))
+  # (`scripts`: a zone of ScriptCase runs none by itself)
+  defp zone_for(world, scripts \\ []) do
+    zone =
+      start_zone(
+        world_id: world,
+        instance_id: 800_000 + System.unique_integer([:positive]),
+        scripts: scripts
+      )
+
     _ = Instance.info(zone)
     Process.put(:drill_zones, [zone | Process.get(:drill_zones, [])])
     zone
@@ -386,7 +394,7 @@ defmodule BezgelorWorld.Zone.ObjectiveTeleportsDrillTest do
   defp watch_and_expect(location_id, id, c, index, to) do
     {:ok, %{worldZoneId: world_zone}} = Store.get_world_location(location_id)
     {world, place} = location(location_id)
-    zone = zone_for(world)
+    zone = zone_for(world, [{:map, :all, MutuallyAssuredDestruction, nil}])
     {guid, _, conn} = enter_at(zone, id, place)
     Instance.zone_entered(zone, guid, world_zone)
 
