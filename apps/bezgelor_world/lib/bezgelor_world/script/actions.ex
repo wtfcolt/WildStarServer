@@ -119,9 +119,13 @@ defmodule BezgelorWorld.Script.Actions do
       `mode: :cyclic | :back_and_forth`, `pause_ms:` at each point, and `ground: true` to walk on the terrain
       of the map under every point of every leg, at the point's own height where the map has none: for
       units that walk outdoors; indoors the terrain is not the floor)
+    * `{:follow_spline, who, spline_id, speed}` - along that spline of the client's once, at `speed` (m/s), from its point
+      nearest to where the creature stands, and it stays at the end (the hologram of `BezgelorWorld.Scripts.RoseForgotten`)
     * `{:pose, who, [{ms, position, look}]}` - a scene's track (`BezgelorWorld.Script.Scene`): one
       sample puts it at the position looking at the point; several are one motion through them;
       `{:pose, who, samples, :still}` carries it (no movement animation of its own)
+    * `{:leave, who}` - gone for everyone, as with `:despawn`, but a unit of the world is back at its place, as a new one, after the
+      respawn time of its rank, as when a spell's DespawnUnit effect takes it (`BezgelorWorld.Spell.UnitEffects`)
     * `{:stop, who}`
     * `{:pause_patrol, who, ms}` - stand still for `ms`, then walk on along the patrol
     * `{:stop_casting, who}` - the casts it has under way stop (ServerSpellFinish to its viewers, nothing more lands)
@@ -389,7 +393,7 @@ defmodule BezgelorWorld.Script.Actions do
     * `{:log, level, message}`
   """
 
-  @verbs ~w(say yell whisper emote spawn despawn cast apply_aura move_to put patrol pause_patrol stop stop_casting hold
+  @verbs ~w(say yell whisper emote spawn despawn leave cast apply_aura move_to put patrol pause_patrol stop stop_casting hold
             set_faction set_flags clear_flags set_leash set_run_speed auto_attack set_interrupt_armor fixate engage show_fight threat_reset
             evade set_health kill door advance_objective reset_objective quest_objective teleport objective_teleport cinematic
             public_event set_phase world_phase timer cancel_timer cancel_timers signal packet log

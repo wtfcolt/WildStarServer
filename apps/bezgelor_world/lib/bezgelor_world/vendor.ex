@@ -62,6 +62,8 @@ defmodule BezgelorWorld.Vendor do
   # Bounds one Sell Junk request (the bags hold far fewer items than this).
   @max_junk_per_sale 256
   @session_key {__MODULE__, :session}
+  # How soon after a purchase the client's own repeat of it comes (`repeated?/1`).
+  @repeat_ms 100
 
   # -- prices (NexusForever ItemInfo, checked against the client's) -----------------
   #
@@ -131,6 +133,16 @@ defmodule BezgelorWorld.Vendor do
       {:ok, item} -> calculated_amount(item)
       :error -> 0
     end
+  end
+
+  @doc """
+  Has the client no buy price for the item: does its row name a currency and ask nothing (`buy_price/1`)? A row that
+  names none counts as the credits of the item's value, 1 copper at least.
+  """
+  @spec unpriced_in_client?(non_neg_integer()) :: boolean()
+  def unpriced_in_client?(item_id) do
+    explicit = explicit_price(item_id, :buy)
+    Enum.any?(explicit, fn {type, _} -> type != 0 end) and Enum.all?(explicit, fn {_, amount} -> amount == 0 end)
   end
 
   @doc "Purchase stack size (Item2 buyFromVendorStackCount)."
@@ -501,6 +513,43 @@ defmodule BezgelorWorld.Vendor do
       :error ->
         {:ignore, :unknown_item}
     end
+  end
+
+  @doc """
+  Is this purchase the client's own repeat of the one before it?
+
+  The vendor window buys, then shows the price of the item's row (Vendor.lua, `FinalizeBuy`). For a good without one
+  (`unpriced_in_client?/1`) that fails, so the click that bought it (a right or a double click) is never marked as dealt
+  with, and the client handles it a second time: one click sends two purchases in the same instant. The second one is the
+  same good, though not always the same quantity, as the window has set that back. Seen in a client: two messages for
+  each click, 10 to 25 ms apart with the first purchase's work between them.
+
+  True once for each purchase, within #{@repeat_ms} ms of its end (designed: well under the time between two clicks of a
+  hand). docs/design/designed-values.md, "Inventory and vendors".
+  """
+  @spec repeated?(non_neg_integer()) :: boolean()
+  def repeated?(vendor_index) do
+    s = session()
+
+    case s[:bought] do
+      {^vendor_index, unit, at} ->
+        put_session(Map.delete(s, :bought))
+        item_id = item_at(vendor_index)
+
+        unit == s[:unit] and is_integer(item_id) and unpriced_in_client?(item_id) and
+          System.monotonic_time(:millisecond) - at <= @repeat_ms
+
+      _ ->
+        false
+    end
+  end
+
+  @doc "A purchase request for the good at `vendor_index` was dealt with (`repeated?/1`)."
+  @spec bought(non_neg_integer()) :: :ok
+  def bought(vendor_index) do
+    s = session()
+    put_session(Map.put(s, :bought, {vendor_index, s[:unit], System.monotonic_time(:millisecond)}))
+    :ok
   end
 
   # The September 11, 2014 update limits these Path Hoard-O-Tron purchases

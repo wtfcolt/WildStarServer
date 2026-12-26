@@ -24,6 +24,8 @@ defmodule BezgelorWorld.Spell.Prerequisite do
       its proxies cast Relentless Strikes if 221 holds for it, else Menacing Strike,
       else a plain strike. Every Warrior knows Relentless Strikes from level 1, so
       a "known" check (that's type 214) would make the other two unreachable.
+    * 141 - the unit is in the world of WorldLocation2 `objectId` and nearer to it than its radius (Equal), or in that
+      world and not (NotEqual) (client 0x14049e540).
     * 73 Vital - the unit's Vital `objectId` compared with `value` (Rampage:
       Kinetic Energy > 250). NexusForever has the check but disabled until it
       has vitals; this enables it (`BezgelorWorld.Spell.Vital`).
@@ -42,7 +44,8 @@ defmodule BezgelorWorld.Spell.Prerequisite do
     * 129 SpellObj - the unit has an active spell (aura) of Spell4Group
       `objectId` (Equal) or none (NotEqual), as the client's check walks the
       unit's spells. A rider also has the spell that summoned its ride (`:ride_summon`): group 638
-      holds the hoverboards' summon spells. NexusForever names the type but has no check. Sprint's
+      holds the hoverboards' summon spells. An owner has the spells that summoned its live pets
+      (`:pet_spells`): group 487 holds the Geist's. NexusForever names the type but has no check. Sprint's
       speed modifiers depend on it (group 539, the Sprinter item special).
     * 93 (NexusForever "SpellCondition93", "Spell conditions not met") - the unit has an active
       spell whose Spell4Base.spellClass is `objectId` (Equal) or none (NotEqual). Read from the
@@ -420,6 +423,7 @@ defmodule BezgelorWorld.Spell.Prerequisite do
   @type_gender 10
   @type_item_equipped 13
   @type_distance_to_location 16
+  @type_in_location 141
   @type_item_quantity 51
   @type_path_checklist_unit 107
   @type_challenge_on_cooldown 125
@@ -646,6 +650,7 @@ defmodule BezgelorWorld.Spell.Prerequisite do
                    @type_gender,
                    @type_item_equipped,
                    @type_distance_to_location,
+                   @type_in_location,
                    @type_item_quantity,
                    @type_path_checklist_unit,
                    @type_challenge_on_cooldown,
@@ -992,6 +997,7 @@ defmodule BezgelorWorld.Spell.Prerequisite do
         :aura_caster_stacks,
         :personal_damage_modifiers,
         :ride_summon,
+        :pet_spells,
         :prerequisite_other_unit,
         :position,
         :rotation,
@@ -1130,9 +1136,13 @@ defmodule BezgelorWorld.Spell.Prerequisite do
   # 22421 / 22422 test group 539, which holds only "Item Special - Sprinter"
   # 52950 (list 1317): +50% without it, +65% with it. A ride's summon spell leaves no aura here, so it is
   # asked as well, as for UnderSpell above: group 638 holds only hoverboard summons, and the rows of Firefly
-  # Flourish (35740) ask for a player who is on none (38811, not 38579).
+  # Flourish (35740) ask for a player who is on none (38811, not 38579). Nor does a pet's: its SummonPet row lasts
+  # as long as the pet. The Esper's "Geist Buff" (70277) stays under group 487 (29516), the Geist's summons.
   defp condition_met?({@type_spell_obj, comparison, group, _value}, unit) do
-    spells = List.wrap(Map.get(unit, :ride_summon)) ++ Map.get(unit, :auras, [])
+    spells =
+      List.wrap(Map.get(unit, :ride_summon)) ++
+        Map.get(unit, :pet_spells, []) ++ Map.get(unit, :auras, [])
+
     in_group? = Enum.any?(spells, &(group in Store.get_spell4_groups(&1)))
 
     case comparison do
@@ -1775,6 +1785,23 @@ defmodule BezgelorWorld.Spell.Prerequisite do
       else
         false
       end
+    else
+      nil -> :unhandled
+      _ -> false
+    end
+  end
+
+  # In the area of WorldLocation2 `objectId` (141): the unit is in its world and nearer to it than its radius, in all three
+  # dimensions (Equal), or not (NotEqual), as the client's check reads it (0x14049e540: `value` and the row's
+  # maxVerticalDistance are not read; another world fails both). The Holographic Tracking Device of "A Rose Forgotten"
+  # (73101, 73110-73112) works in the areas of its step's markers alone (31473-31476).
+  defp condition_met?({@type_in_location, comparison, location_id, _value}, unit) do
+    with {x, y, z} <- Map.get(unit, :position),
+         {:ok, %{worldId: world} = loc} <- Store.get_world_location(location_id) do
+      dx = x - loc.position0
+      dy = y - loc.position1
+      dz = z - loc.position2
+      world == Map.get(unit, :world_id) and yes_no(comparison, :math.sqrt(dx * dx + dy * dy + dz * dz) < loc.radius)
     else
       nil -> :unhandled
       _ -> false

@@ -121,9 +121,10 @@ defmodule BezgelorWorld.Spell.AuraEffects do
   # spells for a scripted scene. Hycrest's intro: "Transimulator Synchronization" (57750, the
   # adventure hub's: a Fluff row until removed, the green hologram, its persistence a hub quest
   # and zone; 62968, the intro's: DisableCinematic 26 aimed at the player itself) while the
-  # Caretaker speaks. A CCState row of one lands on the player that casts it, and no persistence
+  # Caretaker speaks. The Emissary's blow: "Blackjacked" (28992, Disable for 30 s), which the script ends
+  # sooner. A CCState row of one lands on the player that casts it, and no persistence
   # prerequisite takes one off: the script does. Designed (docs/design/designed-values.md).
-  @scene_spells [57_750, 62_968]
+  @scene_spells [28_992, 57_750, 62_968]
 
   @effect_vital_modifier 0x01
   @effect_heal_shields 0x76

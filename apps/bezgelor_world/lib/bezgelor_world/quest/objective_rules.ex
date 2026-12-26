@@ -263,6 +263,7 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   Whether `event` advances `objective` (a `BezgelorWorld.Quest.Info` objective). An objective a script
   does itself (`BezgelorWorld.Script.Registry.owned_objective?/1`) is advanced by no event here, nor is one that is a
   holdout (`BezgelorData.QuestHoldouts`): using a stone of "Sanctuary Enshrined" starts its defence, which does the step.
+  The same goes for the step the player sees while hidden ones are the holdouts ("Light the Rations Flare", "Supply Drop").
   """
   @spec matches?(map(), {atom(), non_neg_integer()}, [non_neg_integer()] | MapSet.t()) ::
           boolean()
@@ -270,7 +271,8 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
     not BezgelorWorld.Script.Registry.owned_objective?(Map.get(objective, :id)) and
       not BezgelorWorld.Quest.ResidenceSteps.housing_step?(objective) and
       event_matches?(objective, event, groups) and
-      not BezgelorData.QuestHoldouts.holdout?(Map.get(objective, :id))
+      not BezgelorData.QuestHoldouts.holdout?(Map.get(objective, :id)) and
+      not BezgelorData.QuestHoldouts.shown?(Map.get(objective, :id))
   end
 
   defp event_matches?(_objective, {kind, creature_id}, _groups)
@@ -479,6 +481,10 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
 
   @nests %{53_549 => 2, 53_550 => 3}
 
+  # The Fence Control Panels of "Leave No Man Behind" (4799): the step counts the captives freed, and each panel opens a
+  # pen with four.
+  @captives_freed %{22_429 => 4}
+
   # The primal crystals of Tanglevine Village and the VirtualItem each is made of: Focus, Power and Life.
   @crystals %{38_425 => 443, 38_445 => 444, 38_446 => 445}
   @crystal_items Map.values(@crystals)
@@ -499,15 +505,26 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   def crystal?(_objective), do: false
 
   @doc """
-  How many of its virtual item a used object gives a VirtualCollect (32) step: 1, but for the nests of "Eager Egg Hunt"
+  How many a used object counts for a step that counts what it holds (`counts_pieces?/1`) when no `collected` row draws the
+  number (`BezgelorWorld.Quest.KillDrops.collected_pieces/2`): 1, but for the nests of "Eager Egg Hunt"
   (9304), whose Creature2 rows the client describes as "Vind Eggs (1)", "(2)" and "(3)" (53548, 53549, 53550). The
   archive has four places of the first and six of the others, which share the name "Vind Eggs"; taken as the second they
   make the sixteen eggs the step asks for (derived). A primal crystal holds all ten fragments of its step
   (`crystal_item/1`).
+
+  The Fence Control Panel (22429) of "Leave No Man Behind" (4799) counts four for its step, which is of another type
+  (`counts_pieces?/1`): "Free captive Exiles" goes to 40 % and 80 % and is done with the third panel in a recording of the
+  retail quest (https://www.youtube.com/watch?v=YF28O2IInvY&t=6463), and the capture has six panels, each at a pen of four.
   """
   @spec pieces(non_neg_integer()) :: pos_integer()
   def pieces(creature_id) when is_map_key(@crystals, creature_id), do: @crystal_pieces
-  def pieces(creature_id), do: Map.get(@nests, creature_id, 1)
+  def pieces(creature_id), do: Map.get(@nests, creature_id) || Map.get(@captives_freed, creature_id, 1)
+
+  @doc "Does `objective` count what a used unit holds (`pieces/1`) and not the use as one?"
+  @spec counts_pieces?(map()) :: boolean()
+  def counts_pieces?(%{type: @virtual_collect}), do: true
+  def counts_pieces?(%{type: @succeed_csi, data: data}), do: is_map_key(@captives_freed, data)
+  def counts_pieces?(_objective), do: false
 
   @doc """
   The units Jabbithole recorded for the quest of a VirtualCollect (32) objective that names none (no
@@ -1022,12 +1039,22 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   # (7654), one for each of the three episodes that lead to the quest. Quest2 `preq_flags` 1 opens it after any one
   # of them (5260, 5162, 5054), its text sends the player to meet one agent ("him") at "the designated location", and
   # each agent's only use is "Go to Avra's Lair?" (Spell4 40565) (docs/design/designed-values.md, Quests).
-  @alternative_steps [[7_652, 7_653, 7_654]]
-  @alternatives for steps <- @alternative_steps, id <- steps, into: %{}, do: {id, steps -- [id]}
+  # Each step with the quest that opens The Emissary at that agent's place: in a recording of the live game the two other
+  # steps are done as the quest is accepted (https://www.youtube.com/watch?v=dW2jEQ4te-E&t=1807; `QuestLog`).
+  @alternative_steps [%{7_652 => 5260, 7_653 => 5162, 7_654 => 5054}]
+  @alternatives for steps <- @alternative_steps,
+                    id <- Map.keys(steps),
+                    into: %{},
+                    do: {id, Enum.sort(Map.keys(steps)) -- [id]}
+  @alternative_openers Enum.reduce(@alternative_steps, %{}, &Map.merge(&2, &1))
 
   @doc "The objectives that stand for QuestObjective `objective_id`: when one of them is done, so is it."
   @spec alternatives(non_neg_integer()) :: [non_neg_integer()]
   def alternatives(objective_id), do: Map.get(@alternatives, objective_id, [])
+
+  @doc "The quest that leads to QuestObjective `objective_id`, one of several steps that stand for each other, or nil."
+  @spec alternative_opener(non_neg_integer()) :: non_neg_integer() | nil
+  def alternative_opener(objective_id), do: Map.get(@alternative_openers, objective_id)
 
   @doc """
   Is QuestObjective `objective_id` a step that the kill which opened it does as well: the kill after a "Check on" step
@@ -1505,9 +1532,7 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   # "Check on Research Assistant Jayna" (Taken Away 4508, 6159; reports 1059, 1457) and "Listen to Varonia
   # Cazalon" (Trial of Courage 6339, 9737 and 14639; reports 934, 1836): ActivateEntity steps on units the client
   # offers nothing on, so as it stands nobody can do them. Training the XAS (4621, 6342: demonstrate weapon
-  # skills, count 5) is not listed: it is done with its demonstrations bar (`Zone.StepBars`). "Meet with Avra Darkos" (The Emissary 5263, QuestObjective 7655, level 23):
-  # Avra Darkos 21678, no activate spell or gossip, Beloved to the Exile (167 -> 171, level 10), the step after
-  # objectives 0-2; no reports, but players stop at this step.
+  # skills, count 5) is not listed: it is done with its demonstrations bar (`Zone.StepBars`).
   # "Meet Agent Lazilo by the docks" (The Black Hoods 5070, 7460, level 23; GitHub #2466): Agent Lazilo 19924, faction
   # 171, no activate spell or gossip; the one quest he has, Bug Sweep 5074, opens no dialog for a player who has it
   # done or can't take it yet. The step's text names another creature of his name (20305).
@@ -1522,7 +1547,6 @@ defmodule BezgelorWorld.Quest.ObjectiveRules do
   @listed_approach_units %{
     6_159 => [16_595],
     7_460 => [19_924],
-    7_655 => [21_678],
     9_737 => [28_198],
     14_042 => [38_456],
     14_573 => [40_419],

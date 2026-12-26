@@ -116,7 +116,8 @@ defmodule BezgelorWorld.Zone.HazardsTest do
         {48_281, "Cactoid of the Defile", 167},
         {39_170, "Strainpod of Vitara's Refuge", 166},
         {34_807, "Land Mine of the Volatile Field", 167},
-        {23_151, "Sunderstone Proximity Mine", 166}
+        {23_151, "Sunderstone Proximity Mine", 166},
+        {38_434, "Soulrot Canister of Kel Ulgar", 167}
       ] do
     test "the #{name} (#{creature_id}) hurts a player who walks into it", %{
       zone: zone,
@@ -146,11 +147,12 @@ defmodule BezgelorWorld.Zone.HazardsTest do
     end
   end
 
-  # Hazards whose spell no table links to the unit: the spell's base is named for it (#1955, #2067):
+  # Hazards whose spell no table links to the unit: the spell's base is named for it (#1955, #2067, #3644):
   # the unit's name, then the base's name.
   @named_by_base %{
     49_808 => {"Wilderrun - Wilderrun Trap", "Wilderrun Trap"},
     34_807 => {"Q7149 - Landmine", "Land Mine Proximity"},
+    38_434 => {"Wilderrun - 2 - Q7907 - Soulrot Survivor - Soulrot Canister", "Soulrot Mist"},
     39_170 => {"Strainpod", "Strainpod Proximity"},
     39_679 => {"Strain Mine", "Strain Mine"},
     23_151 => {"Whitevale - Tract 2 - Q5450 - Q5451 - Ch236", "Sunderstone Mine Explosion"}
@@ -171,6 +173,14 @@ defmodule BezgelorWorld.Zone.HazardsTest do
           assert BezgelorData.Names.text(base.localizedTextIdName) == base_name
       end
     end
+  end
+
+  test "every standing hazard is shown with the unit, and every standing aura strikes or gives air" do
+    standing = for {id, %{standing: true, spell: spell}} <- Hazards.all(), into: %{}, do: {id, spell}
+    air = BezgelorWorld.Zone.AirCircles.units()
+    assert Map.keys(standing) -- air == Map.keys(standing)
+    assert standing == Map.drop(BezgelorData.StandingAuras.all(), air)
+    assert Enum.all?(air, &BezgelorData.StandingAuras.get/1)
   end
 
   # The client draws a TelegraphDamage row with targetTypeFlags 0 or 0x2 and neither 0x1000 nor
@@ -281,6 +291,22 @@ defmodule BezgelorWorld.Zone.HazardsTest do
 
     for y <- [9.1, 10.9], do: assert({_, [_]} = Hazards.cast(trap, at_height.(y), 0))
     for y <- [8.9, 11.1], do: assert({^trap, []} = Hazards.cast(trap, at_height.(y), 0))
+  end
+
+  # The Soulrot Mist (#3644): a canister is out of the view of the player who destroyed it for a while, also when it has come
+  # back for the others.
+  test "the mist spares who does not see its canister or is still loading, also when somebody else sets the tick off" do
+    {canister, near} = in_reach(38_434, {1000.5, 10.0, 1000.0})
+    guid = canister.entity.guid
+    {unseeing, loading} = {EntityId.player(93), EntityId.player(94)}
+
+    blind = Map.put(near[@player], :unseen, [guid])
+    assert {^canister, []} = Hazards.cast(canister, %{unseeing => blind}, 0)
+
+    players = Map.merge(near, %{unseeing => blind, loading => Map.put(near[@player], :arriving?, true)})
+    assert {_, [{^guid, %{blast: true, max_height: 3.0, aura_tick_of: _}}]} = Hazards.cast(canister, players, 0)
+    assert {spared, []} = Hazards.blast(canister, players, 0)
+    assert Enum.sort(spared) == Enum.sort([unseeing, loading])
   end
 
   # The Sunderstone mine (#1139): its warning (72840) when a player comes near, its blast (29856) 2 s later.

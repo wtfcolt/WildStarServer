@@ -659,6 +659,17 @@ defmodule BezgelorWorld.Zone.ScriptHooks do
     end
   end
 
+  @doc """
+  A creature came back after its death: what was recorded of its last life (`seen`: dead) is dropped, so a fight that
+  starts before the zone has looked at it once alive still fires its `on_enter_combat`.
+  """
+  def creature_respawned(state, guid) do
+    case scripts(state) do
+      %{seen: seen} = s when is_map_key(seen, guid) -> put(state, %{s | seen: Map.delete(seen, guid)})
+      _ -> state
+    end
+  end
+
   @doc "Load the scripts of the units added to a running zone, once all the new units are present."
   def attach_creatures(state, guids, effect) do
     Enum.reduce(guids, state, fn guid, state ->
@@ -1687,6 +1698,10 @@ defmodule BezgelorWorld.Zone.ScriptHooks do
     update_creatures(state, units(state, key, who), &Map.put(&1, :next_attack_at, max(Map.get(&1, :next_attack_at) || at, at)))
   end
 
+  # Along a client spline, once, from its point nearest to where the creature stands; the client moves it by itself.
+  defp apply_action(state, key, {:follow_spline, who, spline_id, speed}, _e),
+    do: update_creatures(state, units(state, key, who), &Creatures.launch_spline(&1, spline_id, speed))
+
   defp apply_action(state, key, {:patrol, who, points, opts}, _e) do
     opts = Map.new(opts)
     # `ground: true`: the patrol walks on the terrain (BezgelorData.Terrain) under each point of its legs,
@@ -1768,6 +1783,13 @@ defmodule BezgelorWorld.Zone.ScriptHooks do
   # (`:idle`: the same, without the attack: it starts a fight only by the usual rules, `CreatureCombat.aggro_target/3`)
   defp apply_action(state, key, {:settle, who, :idle}, _e),
     do: update_creatures(state, units(state, key, who), &CreatureCombat.script_settle(&1, now()))
+
+  defp apply_action(state, key, {:leave, who}, effect) do
+    Enum.reduce(units(state, key, who), state, fn guid, state ->
+      state = effect.(state, {:release_riders, guid})
+      %{state | zone_creatures: Creatures.despawn_unit(state.zone_creatures, guid)}
+    end)
+  end
 
   defp apply_action(state, key, {:stop, who}, _e),
     do: update_creatures(state, units(state, key, who), &CreatureCombat.script_stop(&1, now()))

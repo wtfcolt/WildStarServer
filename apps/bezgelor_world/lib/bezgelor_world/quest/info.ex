@@ -72,8 +72,6 @@ defmodule BezgelorWorld.Quest.Info do
 
   # QuestObjectiveFlags
   @objective_sequential 0x0002
-  # A unit of the step counts again: the step counts uses, not units (see counts_again?/1).
-  @objective_counts_again 0x0004
   @objective_hidden 0x0008
   @objective_optional 0x0020
   @objective_unknown_0200 0x0200
@@ -709,15 +707,14 @@ defmodule BezgelorWorld.Quest.Info do
   QuestObjective flag 0x4.
 
   The flag is not read on its own: objective 8247 (quest 5593) carries it too, and that quest
-  counts a mine once per player (docs/design/designed-values.md, Quests). So every other quest
-  keeps the once-per-unit rule (`Quest.QuestLog`), and only the designed list counts again. A
-  designed value (docs/design/designed-values.md, Quests).
+  counts a mine once per player (docs/design/designed-values.md, Quests). Nor is it needed: the
+  Dominion's "Recommended Doses" (7757, objective 14295) does not carry it, and a recording shows four
+  shots at one creature count four times. So every other quest keeps the once-per-unit rule
+  (`Quest.QuestLog`), and only the designed list counts again. A designed value
+  (docs/design/designed-values.md, Quests).
   """
   @spec counts_again?(objective()) :: boolean()
-  def counts_again?(objective) do
-    ((Map.get(objective, :flags) || 0) &&& @objective_counts_again) != 0 and
-      BezgelorWorld.Quest.CountsAgain.objective?(Map.get(objective, :id))
-  end
+  def counts_again?(objective), do: BezgelorWorld.Quest.CountsAgain.objective?(Map.get(objective, :id))
 
   # QuestObjectiveType SucceedCSI: the visible objective of a unit group whose units a hidden
   # checklist counts.
