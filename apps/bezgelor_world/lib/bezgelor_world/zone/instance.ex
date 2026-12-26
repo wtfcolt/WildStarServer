@@ -10733,6 +10733,11 @@ defmodule BezgelorWorld.Zone.Instance do
       :spell_immunities,
       BezgelorWorld.Spell.Auras.spell_immunities(Map.get(info, :auras, %{}))
     )
+    # The spells that leave it alone for a while after they controlled it (a snowball).
+    |> Map.put(
+      :cc_rests,
+      BezgelorWorld.Spell.DiminishingReturns.resting(Map.get(info, :cc_dr, %{}), at)
+    )
     |> Map.put(:absorb, List.first(absorb_pools, 0))
     |> Map.put(:absorb_pools, absorb_pools)
     |> Map.put(:duel_opponent, info[:duel_opponent])

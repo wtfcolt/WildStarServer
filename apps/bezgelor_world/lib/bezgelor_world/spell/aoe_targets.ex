@@ -96,6 +96,10 @@ defmodule BezgelorWorld.Spell.AoeTargets do
   @lowest_absolute_health 4
   @missing_most_health 5
 
+  # Snow Man's Land: "Snow Ball Barrage", and "Snow Fort", which gives its bar.
+  @snowball 84_032
+  @snow_fort 84_037
+
   # Spell4Effects targetFlags.
   @target_primary 0x02
   @target_telegraph 0x04
@@ -143,7 +147,10 @@ defmodule BezgelorWorld.Spell.AoeTargets do
   #   * The Flank Tanks' (7664, 8054): Tank Wave 40918 and 47598 group 6860 (Desolate Leachers and Deadly Desolate Peeps),
   #     Ring of Fire 41118 and Propane Blast 57794 group 11065 (those, Creeping Crawlers and the Monolith Mauler), Tank
   #     Stomp 42050 group 6861 (the Peeps and the Crawlers).
-  # Only the spells listed are read this way; the rest keep their mechanic's disposition.
+  #   * Snow Ball Barrage 84032 (Snow Man's Land, a housing plug): group 14299, the plug's Lopp Vandals (73132), who are
+  #     neutral to a player, and the players' factions. Of the players only those who throw themselves (`plays?/2`).
+  # Only the spells listed are read this way; the rest keep their mechanic's disposition. What a player's spell listed here
+  # controls (a CCState row) it controls hostile or not (`Spell.AuraEffects`, `group_cc?/4`).
   @aoe_groups %{
     31_757 => 2329,
     46_792 => 6786,
@@ -157,6 +164,7 @@ defmodule BezgelorWorld.Spell.AoeTargets do
     80_273 => 1116,
     83_443 => 14_231,
     83_380 => 1116,
+    84_032 => 14_299,
     32_900 => 3138,
     40_918 => 6860,
     47_598 => 6860,
@@ -261,6 +269,7 @@ defmodule BezgelorWorld.Spell.AoeTargets do
     {first, rest} =
       units
       |> Enum.filter(&(for?(disposition, &1, caster, can_hurt) or named?(named, &1)))
+      |> Enum.filter(&plays?(spell4.id, &1))
       |> Enum.filter(&target_allowed?(required, &1, caster))
       |> Enum.split_with(&(preferred != nil and Prerequisite.met?(preferred, &1, caster)))
 
@@ -473,6 +482,25 @@ defmodule BezgelorWorld.Spell.AoeTargets do
       _ -> mechanic_disposition(spell4)
     end
   end
+
+  # A snowball is for the Lopp Vandals and for the players who have the snowballs' bar themselves, so for nobody beyond the
+  # forts and no bystander, bot or pet; and not for a player one knocked down a moment ago (`Spell.DiminishingReturns.rests/0`).
+  # Our choice: docs/design/designed-values.md, "Snow Man's Land".
+  defp plays?(@snowball, %{type: :player} = unit),
+    do: @snow_fort in (Map.get(unit, :auras) || []) and @snowball not in (Map.get(unit, :cc_rests) || [])
+
+  defp plays?(@snowball, unit), do: Map.get(unit, :creature_id) in aoe_creatures(@snowball)
+  defp plays?(_spell4_id, _unit), do: true
+
+  @doc """
+  Is `unit` in the AoE TargetGroup of Spell4 `spell4_id` (`@aoe_groups`), and one the spell takes? No for a spell without a
+  group.
+  """
+  @spec in_group?(non_neg_integer() | nil, map()) :: boolean()
+  def in_group?(spell4_id, unit) when is_map_key(@aoe_groups, spell4_id),
+    do: for?(disposition(%{id: spell4_id}), unit, nil, nil) and plays?(spell4_id, unit)
+
+  def in_group?(_spell4_id, _unit), do: false
 
   @doc "The Faction2 ids of the AoE TargetGroup of Spell4 `spell4_id` (`@aoe_groups`); `[]` for any other."
   @spec aoe_factions(non_neg_integer()) :: [non_neg_integer()]
