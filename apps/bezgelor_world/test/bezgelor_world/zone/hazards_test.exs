@@ -113,7 +113,9 @@ defmodule BezgelorWorld.Zone.HazardsTest do
         {46_431, "Bee Swarm", 167},
         {23_155, "Cactoid of Deradune", 166},
         {48_281, "Cactoid of the Defile", 167},
-        {39_170, "Strainpod of Vitara's Refuge", 166}
+        {39_170, "Strainpod of Vitara's Refuge", 166},
+        {34_807, "Land Mine of the Volatile Field", 167},
+        {23_151, "Sunderstone Proximity Mine", 166}
       ] do
     test "the #{name} (#{creature_id}) hurts a player who walks into it", %{
       zone: zone,
@@ -146,8 +148,10 @@ defmodule BezgelorWorld.Zone.HazardsTest do
   # Hazards whose spell no table links to the unit: the spell's base is named for it (#1955, #2067):
   # the unit's name, then the base's name.
   @named_by_base %{
+    34_807 => {"Q7149 - Landmine", "Land Mine Proximity"},
     39_170 => {"Strainpod", "Strainpod Proximity"},
-    39_679 => {"Strain Mine", "Strain Mine"}
+    39_679 => {"Strain Mine", "Strain Mine"},
+    23_151 => {"Whitevale - Tract 2 - Q5450 - Q5451 - Ch236", "Sunderstone Mine Explosion"}
   }
 
   test "every listed hazard casts the spell recorded as its ability, or one named for it" do
@@ -225,9 +229,151 @@ defmodule BezgelorWorld.Zone.HazardsTest do
       ai: AI.new(position, wander_enabled: false)
     }
 
-    players = %{@player => %{position: @at, alive?: true, hit_radius: 0.5}}
+    players = %{@player => %{position: @at, alive?: true, hit_radius: 0.5, faction: 166}}
     {state, players}
   end
+
+  test "a trap that pulls leaves alone who stands more than 1 m above or below it" do
+    {trap, near} = in_reach(31_507, {1000.5, 10.0, 1000.0})
+    at_height = fn y -> put_in(near[@player][:position], {1000.0, y, 1000.0}) end
+
+    for y <- [9.1, 10.9], do: assert({_, [_]} = Hazards.cast(trap, at_height.(y), 0))
+    for y <- [8.9, 11.1], do: assert({^trap, []} = Hazards.cast(trap, at_height.(y), 0))
+  end
+
+  # The Sunderstone mine (#1139): its warning (72840) when a player comes near, its blast (29856) 2 s later.
+  test "a mine with a fuse warns first and goes off when the fuse has run out" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    guid = mine.entity.guid
+
+    assert {armed, [{^guid, %{spell4_id: 72_840, target_id: ^guid}}]} =
+             Hazards.cast(mine, near, 0)
+
+    assert {^armed, []} = Hazards.cast(armed, near, 1_900)
+
+    # (whoever has left by then: it goes off all the same)
+    assert {spent, [{^guid, %{spell4_id: 29_856, target_id: ^guid}}]} =
+             Hazards.cast(armed, %{}, 2_000)
+
+    assert {^spent, []} = Hazards.cast(spent, near, 11_900)
+    assert {_, [{^guid, %{spell4_id: 72_840}}]} = Hazards.cast(spent, near, 12_000)
+  end
+
+  test "a mine that is disarmed before its fuse has run out does not go off, and later warns again" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    {armed, [_]} = Hazards.cast(mine, near, 0)
+    assert {disarmed, []} = Hazards.cast(Map.put(armed, :busy, true), near, 1_000)
+    assert {disarmed, []} = Hazards.cast(disarmed, near, 2_500)
+
+    assert {_, [{_, %{spell4_id: 72_840}}]} =
+             Hazards.cast(Map.put(disarmed, :busy, false), near, 34_000)
+  end
+
+  test "a mine's fuse stands still while a player disarms it, and goes on from there" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    guid = mine.entity.guid
+    disarming = put_in(near[@player][:activating], guid)
+
+    assert {^mine, []} = Hazards.cast(mine, disarming, 0)
+
+    {armed, [_]} = Hazards.cast(mine, near, 0)
+    {held, []} = Hazards.cast(armed, disarming, 500)
+    assert {^held, []} = Hazards.cast(held, disarming, 9_000)
+
+    # (another unit's use holds nothing)
+    elsewhere = put_in(near[@player][:activating], guid + 1)
+    {going, []} = Hazards.cast(held, elsewhere, 10_000)
+    assert {^going, []} = Hazards.cast(going, elsewhere, 11_400)
+    assert {_, [{^guid, %{spell4_id: 29_856, blast: true}}]} = Hazards.cast(going, near, 11_500)
+  end
+
+  # The zone does not tick without players: the last one logged out while the mine was armed.
+  test "a fuse nobody saw run out goes out, and the mine warns again" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    guid = mine.entity.guid
+    {armed, [_]} = Hazards.cast(mine, near, 0)
+    assert {_, [{^guid, %{blast: true}}]} = Hazards.cast(armed, near, 3_000)
+
+    loading = put_in(near[@player][:arriving?], true)
+    assert {out, []} = Hazards.cast(armed, loading, 60_000)
+    assert {^out, []} = Hazards.cast(out, loading, 60_250)
+    assert {_, [{^guid, %{spell4_id: 72_840}}]} = Hazards.cast(out, near, 62_000)
+  end
+
+  test "a fuse held by a player who is gone goes out too" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    guid = mine.entity.guid
+    {armed, [_]} = Hazards.cast(mine, near, 0)
+    {held, []} = Hazards.cast(armed, put_in(near[@player][:activating], guid), 500)
+
+    # (they come back, or somebody else comes)
+    for players <- [put_in(near[@player][:arriving?], true), %{(@player + 1) => near[@player]}] do
+      assert {out, []} = Hazards.cast(held, players, 60_000)
+      assert {_, [{^guid, %{spell4_id: 72_840}}]} = Hazards.cast(out, near, 60_250)
+    end
+  end
+
+  test "a blast spares who is still loading" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    assert Hazards.blast(mine, put_in(near[@player][:arriving?], true), 0) == {[@player], []}
+    assert {[], [_]} = Hazards.blast(mine, near, 0)
+  end
+
+  test "a mine is for its foes only, and spares for 3 s whom another has caught" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    exile = put_in(near[@player][:faction], 167)
+    assert {^mine, []} = Hazards.cast(mine, exile, 0)
+    assert Hazards.blast(mine, exile, 0) == {[@player], []}
+
+    assert {[], [{@player, 3_000}]} = Hazards.blast(mine, near, 0)
+    caught = put_in(near[@player][:blast_respite_until], 3_000)
+    assert Hazards.blast(mine, caught, 2_999) == {[@player], []}
+    assert {[], [{@player, 6_000}]} = Hazards.blast(mine, caught, 3_000)
+
+    # Out of the circle: not caught, so the next blast is not spared them.
+    away = put_in(near[@player][:position], {1006.0, 10.0, 1000.0})
+    assert Hazards.blast(mine, away, 0) == {[], []}
+  end
+
+  # The mine a player has disarmed is out of their view for minutes and busy for 33 s only.
+  test "a mine a player does not see is neither set off by them nor hurts them" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    guid = mine.entity.guid
+    unseen = put_in(near[@player][:unseen], MapSet.new([guid]))
+
+    assert {^mine, []} = Hazards.cast(mine, unseen, 0)
+    assert Hazards.blast(mine, unseen, 0) == {[@player], []}
+
+    # (somebody else who does see it sets it off, and is hurt)
+    both = Map.put(unseen, @player + 1, near[@player])
+    assert {_, [{^guid, %{spell4_id: 72_840}}]} = Hazards.cast(mine, both, 0)
+    assert Hazards.blast(mine, both, 0) == {[@player], [{@player + 1, 3_000}]}
+
+    # (another unit out of their view changes nothing)
+    other = put_in(near[@player][:unseen], MapSet.new([guid + 1]))
+    assert {_, [{^guid, %{spell4_id: 72_840}}]} = Hazards.cast(mine, other, 0)
+  end
+
+  test "a blast takes who is within 3 m of its height only" do
+    {mine, near} = in_reach(23_151, {1000.5, 10.0, 1000.0})
+    at_height = fn y -> put_in(near[@player][:position], {1000.0, y, 1000.0}) end
+
+    {armed, [_]} = Hazards.cast(mine, near, 0)
+    assert {_, [{_, %{blast: true, max_height: 3.0}}]} = Hazards.cast(armed, near, 2_000)
+
+    for y <- [7.1, 12.9], do: assert({[], [_]} = Hazards.blast(mine, at_height.(y), 0))
+    for y <- [6.9, 13.1], do: assert({[], []} = Hazards.blast(mine, at_height.(y), 0))
+  end
+
+  test "a mine's warning is as long as its fuse and its circle as wide as the blast" do
+    for {_, %{arm: arm, spell: blast, fuse_ms: ms}} <- Hazards.all() do
+      assert {:ok, %{cast_time: ^ms}} = BezgelorData.Store.get(:spells, arm)
+      assert radii(arm) == radii(blast)
+    end
+  end
+
+  defp radii(spell4_id),
+    do: for(row <- BezgelorData.Store.get_spell4_telegraphs(spell4_id), do: row.param00)
 
   test "a scripted unit is left to its script" do
     c = %{entity: %Entity{creature_id: 36_198}}

@@ -49,13 +49,14 @@ defmodule BezgelorWorld.Spell.AoeTargets do
       heal takes allies (`SupportEffects.healable?/2`), others by their target mechanic's flags
       (Spell4TargetMechanics `flags` 0x10 foes, else 0x8 allies), else any unit;
     * only units that meet the spell's `prerequisiteIdAoeTarget`, when every condition of it has a rule
-      (`Prerequisite.handled?/1`), for a creature's cast (a player's keeps the units it took before):
-      Super-Invulnotron's Pillar - Damage 77139 takes players only;
+      (`Prerequisite.handled?/1`), for a creature's cast (a player's keeps the units it took before, but
+      for Magnum's void casing): Super-Invulnotron's Pillar - Damage 77139 takes players only;
     * the preferred units first, then by `targetSelection` (`order/3`); a tie goes to the nearer
       unit, then the lower guid; distances are from the cast's point, else the caster;
     * at most `targetCount` different units; a unit in two hit areas keeps both entries;
     * per execution: a channel's pulse or a multiphase step chooses again, while a heal or damage
-      over time stays on the units its cast chose (an aura on each).
+      over time stays on the units its cast chose (an aura on each). Projected Spirit's line counts its
+      allies over the whole cast (`:reached`, `Spell.Caster`).
 
   A spell with no row, or a count of 0, takes every unit as before.
 
@@ -76,7 +77,14 @@ defmodule BezgelorWorld.Spell.AoeTargets do
 
   alias BezgelorCore.Telegraph
   alias BezgelorData.Store
-  alias BezgelorWorld.Spell.{FieldUnit, MentalBoon, Prerequisite, SupportEffects}
+  alias BezgelorWorld.Spell.{
+    DesignedLinks,
+    FieldUnit,
+    MentalBoon,
+    Prerequisite,
+    SupportEffects,
+    Transfusion
+  }
 
   # Units are searched this far beyond the constraints' range (hit radii).
   @search_margin 20.0
@@ -180,7 +188,11 @@ defmodule BezgelorWorld.Spell.AoeTargets do
     case Store.spell4_aoe_target_constraints(spell4.id) do
       %{maxRange: max} = constraints when is_number(max) and max > 0 ->
         min = Map.get(constraints, :minRange) || 0.0
-        angle = Map.get(constraints, :angle) || 360.0
+        # (Transfusion's constraints name an angle of 0 for its circle.)
+        angle =
+          if Transfusion.area_spell?(spell4),
+            do: 360.0,
+            else: Map.get(constraints, :angle) || 360.0
 
         world
         |> units_near(point, max + @search_margin, fn u ->
@@ -188,6 +200,7 @@ defmodule BezgelorWorld.Spell.AoeTargets do
             not FieldUnit.field_unit?(u) and within?(point, u, min, max) and
             in_arc?(point, u, caster, angle)
         end)
+        |> Transfusion.eligible(spell4, caster, world)
         |> choose(cast, caster, can_hurt, constraints)
 
       _ ->
@@ -206,7 +219,17 @@ defmodule BezgelorWorld.Spell.AoeTargets do
   def limit(%{spell4: spell4} = cast, caster, units, can_hurt) do
     case Store.spell4_aoe_target_constraints(spell4.id) do
       %{targetCount: count} = constraints when is_integer(count) and count > 0 ->
-        chosen = units |> Enum.uniq_by(& &1.guid) |> choose(cast, caster, can_hurt, constraints)
+        # (less the allies an earlier phase took, for a line that counts them over the whole cast)
+        left = count - Enum.count(Map.get(cast, :reached, []), &(&1 != caster.guid))
+
+        chosen =
+          if left > 0,
+            do:
+              units
+              |> Enum.uniq_by(& &1.guid)
+              |> choose(cast, caster, can_hurt, %{constraints | targetCount: left}),
+            else: []
+
         guids = MapSet.new(chosen, & &1.guid)
         Enum.filter(units, &MapSet.member?(guids, &1.guid))
 
@@ -252,9 +275,15 @@ defmodule BezgelorWorld.Spell.AoeTargets do
   # Read for a creature's cast only, once per selection: 55 class spells name one too (Stalker Pounce and Nano
   # Field, Spellslinger Affinity, Esper Mirage's heal), and a player's areas keep taking the units they took before
   # until that is tested on its own (review of 2026-12-12).
-  defp required_prerequisite(_spell4, %{type: :player}), do: nil
+  # The exception is Magnum's void casing, whose prerequisite says who may catch it: a unit that carries the
+  # marker a Magnum shot puts on its shooter (`DesignedLinks.casing/1`). It does not ask whose shot it was, so
+  # another Spellslinger with a marker of their own may catch this casing; an ally without one may not.
+  defp required_prerequisite(spell4, caster) do
+    if Map.get(caster, :type) != :player or DesignedLinks.casing?(spell4),
+      do: handled_prerequisite(spell4)
+  end
 
-  defp required_prerequisite(spell4, _caster) do
+  defp handled_prerequisite(spell4) do
     id = Store.spell4_aoe_target_prerequisite(spell4.id)
     if id && Prerequisite.handled?(id), do: id, else: nil
   end
@@ -357,7 +386,7 @@ defmodule BezgelorWorld.Spell.AoeTargets do
 
     * a row of another type, a Proxy above all: "finders" such as False Retreat's return 39252 (100 m) look for one
       unit of the caster's, named by a Spell4Base column that is not extracted (`@aoe_groups`);
-    * an AoE target prerequisite (`required_prerequisite/2` reads it for creatures only);
+    * an AoE target prerequisite (`required_prerequisite/2` reads it for creatures and Magnum's void casing only);
     * a mechanic that counts the caster among the units taken (0x20, `counts_caster/2`).
   """
   @spec starts_at_caster?(map()) :: boolean()
