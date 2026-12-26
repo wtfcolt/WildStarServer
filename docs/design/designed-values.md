@@ -3860,8 +3860,11 @@ Within each area the most gameplay-relevant entries come first.
   other faction on sight (report 628). Captain Thokov (13147), placed in the
   Tremor Ridge settlement because "Finish Him!" (3770) sends the player aboard
   the Skull's Eye (world 930, not run), attacked everyone in the settlement
-  (report 609). 23 designed spawns are such stand-ins. Where:
-  `zone/creature_combat.ex` `holds_fire?/1`, `designed_spawns.ex` `stand_in`.
+  (report 609). 6 designed spawns are such stand-ins. A guessed kill target on
+  its own ground is none: its entry says `"stand_in": false`, and it attacks on
+  sight (13 corrupted Pell of the Nursery, of whom only the number is a guess).
+  Where: `zone/creature_combat.ex` `holds_fire?/1`, `designed_spawns.ex`
+  `stand_in`, `COUNTED_ROOMS` of `tools/designed_spawns/generate.py`.
   Status: designed.
 - **A creature that stands where it was put turns back to its captured
   facing** when it gets home from a fight (blended SetRotation with the
@@ -12290,7 +12293,7 @@ Sources: the client's tables, the sightings of the Jabbithole archive (Datacube)
 - **The corrupted Pell** (Misery Loves Company 9015) stand by the same rule in the Transfusion Chamber (8, as many for each
   sighting as in the Checkpoint, where the captures are fullest) and in the rooms at the ends of the chambers (3 to 6, as the
   minimap shows), and five more in the Observation Rooms (our count). The Corrupted Eyebit (51945) is on no recording and in
-  no sighting, and is left out. Status: reference; the 13 units of the two
+  no sighting, and is left out. All of them attack on sight. Status: reference; the 13 units of the two
   counts named here: guess.
 - **One With the Elements** (58628) is worn inside the Nursery (WorldZone 4310) by who has achieved or completed 9016, whenever
   they did. Basis: the recording, the spell's own persistence (Prerequisite 30651) and Prerequisite 23844. Status: reference.
