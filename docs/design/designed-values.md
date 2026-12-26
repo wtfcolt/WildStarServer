@@ -4210,12 +4210,13 @@ Within each area the most gameplay-relevant entries come first.
   cast (reports 551, 1058, 1448). A designed list gives each one its
   spell, its reach (ground distance plus the player's hit radius, at most 3 m up
   or down) and the least time between casts. The spell is the unit's recorded
-  ability, but for the Strainpod's, the Strain Mine's, the Land Mine's and the Sunderstone mine's; the client tables do not say when a unit casts it.
+  ability, but for the Strainpod's, the Strain Mine's, the Land Mine's, the Sunderstone mine's and the Wilderrun Trap's; the client tables do not say when a unit casts it.
 
   | Hazard (Creature2) | Spell4 | Reach | Every |
   |---|---|---|---|
   | Eldan Security Beam, moving spot (36198, 33874) | 35998 | 2 m | 1 s |
   | Snap Trap (31507) | 46537 | 0.5 m, and pulls | 10 s |
+  | Wilderrun Trap (49808) | 47818 | 1.4 m | 25 s |
   | Strain Mine, Boiling Cauldron (39679) | 41567 | 3 m | 10 s |
   | Elderoot Tendril (52367) | 54518 | 6 m | 6 s |
   | Falling rock (39598) | 38114 | 2.5 m | 8 s |
@@ -4275,7 +4276,21 @@ Within each area the most gameplay-relevant entries come first.
   is still loading and, as the mine itself, who is more than 3 m above or below it. A player who has disarmed a mine
   does not see it for its respawn time (a spent unit), while it arms again for everybody else after 33 s
   (SetBusy of 34512): no hazard is set off by a player whose client is not sent it, and a mine's blast spares them. Not
-  kept: a blast does not fail the challenge 236, whose text asks for no damage from one. The Exile Mine (24251) has no trigger: one would also
+  kept: a blast does not fail the challenge 236, whose text asks for no damage from one.
+  The Wilderrun Trap (2026-12-23, GitHub #1912) casts the client's one spell of its name (47818,
+  base 31741 "Wilderrun Trap"), linked to it by that name and by a player's comment on its archived page (it catches
+  you and hurts a lot). Its Disable row (112429, CCState 12), its ReputationModify row (112430), its damage row
+  (161791) and its state row 161989 each hold for 10 s in the client rows, and the damage row takes 11% of the
+  maximum health every second, past the armor. The client lets a player break out early by tapping a key quickly;
+  the server has no such way out, so ours is a temporary hold of 3.5 s, the hold of the Ruins of Kel Voreth's Bone
+  Cages (Spell4 40784), with the client's own 11% a second left in place: about a third of the health in all
+  (`spell_effect_overrides.json`).
+  Its reach is its model's size (Creature2ModelInfo hitRadius 1.0 at modelScale 1.4: 1.4 m, and the player's hit
+  radius of 1 m on top, as for every hazard; the report was made 1.9 m from the trap), and its period is ours too:
+  it is ready again 25 s after it sprang, and it leaves the player it caught alone until they have been out of its
+  reach, so that who is away from the keyboard is not caught every 25 s and killed in it. The unit is a plant drawn
+  as an attached effect, an invisible box with no pose of its own: it never sends a StandState.
+  The Exile Mine (24251) has no trigger: one would also
   catch the player disarming it. Where: `Zone.Hazards`; checked by
   `test/bezgelor_world/zone/hazards_test.exs`. Status: designed.
 
