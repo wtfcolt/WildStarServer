@@ -9,11 +9,11 @@ defmodule BezgelorWorld.Zone.Hazards do
   The rule is ours (designed; docs/design/designed-values.md, Hazards): the client tables hold
   the spells but not which unit casts one when. Each entry of the list was checked on its own:
   the spell is the unit's recorded ability (`BezgelorData.CreatureAbilities.spell_ids/1`; the Strainpod's,
-  the Strain Mine's and the Sunderstone mine's only by their spell base's names, "Strainpod Proximity",
-  "Strain Mine" and "Sunderstone Mine Explosion", the Land Mine's and the Soulrot Canister's by the ability their
-  archived pages name, "Land Mine Proximity" and "Soulrot Mist"), and a
-  zone test shows that the cast hurts a player in reach. Reach and period are designed values, but for the period
-  of the Soulrot Canister, the tickTime of its spell's Damage row.
+  the Strain Mine's, the Wilderrun Trap's and the Sunderstone mine's only by their spell base's names, "Strainpod
+  Proximity", "Strain Mine", "Wilderrun Trap" and "Sunderstone Mine Explosion", the Land Mine's and the Soulrot
+  Canister's by the ability their archived pages name, "Land Mine Proximity" and "Soulrot Mist"), and a zone test
+  shows that the cast hurts a player in reach. Reach and period are designed values, but for the period of the
+  Soulrot Canister, the tickTime of its spell's Damage row.
 
   The Exile Mine (24251, spell 30674) is left out: a trigger on proximity also catches the player
   who is disarming it (quest 5593), and how close retail let a player come is not known.
@@ -55,7 +55,8 @@ defmodule BezgelorWorld.Zone.Hazards do
   # Creature2 id => the spell, the ground distance (m, plus the player's hit radius) at which
   # the unit casts it, and the least time between its casts (ms). The cast is aimed at the
   # player in reach, or at the unit itself when its spell has a telegraph the client draws on
-  # the primary target (`at_self?/1`) or when it is `standing`. With `pulls: true` the zone puts that player onto the unit
+  # the primary target (`at_self?/1`) or when it is `standing`. With `once` it leaves a player it has caught alone
+  # until they have been out of its reach. With `pulls: true` the zone puts that player onto the unit
   # as it casts (the request's `pull_to`). With `arm` it casts that spell first and the blast
   # `fuse_ms` later, both at itself; `foe` and `respite_ms`: whom the blast hurts, and how often.
   @hazards %{
@@ -66,6 +67,16 @@ defmodule BezgelorWorld.Zone.Hazards do
     # has (Creature2ModelInfo hitRadius 1.0 at modelScale 0.5) and `pulls`: the player it catches is
     # put onto it, so that who is held is held in the trap and not beside it (GitHub #1527).
     31_507 => %{spell: 46_537, reach: 0.5, every_ms: 10_000, pulls: true},
+    # Wilderrun Trap (Giant's Wall; GitHub #1912): the client's one spell of that name (47818) holds the
+    # player (Disable) and hurts every second, both for as long as the trap holds the player; ours is 3.5 s,
+    # as the Ruins of Kel Voreth's Bone Cages hold (spell_effect_overrides.json), where the client's rows hold
+    # 10 s and let a player break out by tapping a key quickly. It reaches as far as its model is large
+    # (Creature2ModelInfo hitRadius 1.0 at modelScale 1.4), and the player's own hit radius is added, as for
+    # every hazard. Not a recorded ability: the spell's base is named for the trap, no table links them. It is
+    # ready again 25 s after it sprang, but not for the player it caught before they have left it (`once`): who
+    # is away from the keyboard would die in it. It is a plant drawn as an attached effect: the unit itself is an
+    # invisible box with no pose of its own.
+    49_808 => %{spell: 47_818, reach: 1.4, every_ms: 25_000, once: true},
     # Strain Mine (Western Grimvault, Boiling Cauldron; the Demolition Expert challenge 658, "Set off
     # Strain Mines without getting hit"; GitHub #2067): coming near one sets off Strain Mine - C658
     # (41567: 2 s cast, 15 m telegraph, damage to the players in it, and 200% of its own health to the
@@ -133,6 +144,8 @@ defmodule BezgelorWorld.Zone.Hazards do
   """
   @spec cast(map(), map(), integer()) :: {map(), [{non_neg_integer(), map()}]}
   def cast(creature_state, players, now) do
+    creature_state = let_go(creature_state, players, now)
+
     if ready?(creature_state, now),
       do:
         cast(
@@ -178,9 +191,12 @@ defmodule BezgelorWorld.Zone.Hazards do
   defp cast(hazard, creature_state, players, now) do
     position = CreatureCombat.current_position(creature_state, now)
 
-    foes = foes(players, hazard, creature_state)
+    free =
+      players
+      |> foes(hazard, creature_state)
+      |> Map.drop(Map.get(creature_state, :hazard_caught, []))
 
-    case {nearest(foes, position, hazard.reach, band(hazard)), hazard} do
+    case {nearest(free, position, hazard), hazard} do
       {nil, _} ->
         {creature_state, []}
 
@@ -191,13 +207,33 @@ defmodule BezgelorWorld.Zone.Hazards do
             {Map.put(creature_state, :hazard_fuse, now + ms), [at_itself(creature_state, arm)]}
 
       {{guid, player}, _} ->
-        {Map.put(creature_state, :hazard_ready_at, now + hazard.every_ms),
+        {creature_state
+         |> Map.put(:hazard_ready_at, now + hazard.every_ms)
+         |> caught(hazard, guid),
          [
            {creature_state.entity.guid,
             request(hazard, creature_state.entity.guid, guid, player, position)}
          ]}
     end
   end
+
+  # The players a `once` hazard has caught and who have not left it since (`:hazard_caught`).
+  defp caught(c, %{once: true}, guid), do: Map.update(c, :hazard_caught, [guid], &[guid | &1])
+  defp caught(c, _hazard, _guid), do: c
+
+  defp let_go(%{hazard_caught: caught, entity: %{creature_id: id}} = c, players, now) do
+    position = CreatureCombat.current_position(c, now)
+
+    case Enum.filter(
+           caught,
+           &(players[&1] && in_reach?(players[&1], position, @hazards[id]))
+         ) do
+      [] -> Map.delete(c, :hazard_caught)
+      still -> %{c | hazard_caught: still}
+    end
+  end
+
+  defp let_go(c, _players, _now), do: c
 
   @doc """
   Whom the blast of hazard `creature_state` spares and whom it catches: `{spared, caught}`, both player guids, the
@@ -264,19 +300,21 @@ defmodule BezgelorWorld.Zone.Hazards do
   defp band(%{pulls: true}), do: @pull_band
   defp band(_hazard), do: @height_band
 
-  defp nearest(players, {x, y, z}, reach, band) do
+  defp nearest(players, {x, _, z} = position, hazard) do
     players
     |> Enum.filter(fn {_, p} ->
-      {px, py, pz} = p.position
-
-      p.alive? and here?(p) and abs(py - y) <= band and
-        :math.sqrt((px - x) ** 2 + (pz - z) ** 2) <= reach + p.hit_radius
+      p.alive? and here?(p) and in_reach?(p, position, hazard)
     end)
     |> Enum.min_by(
       fn {_, %{position: {px, _, pz}}} -> (px - x) ** 2 + (pz - z) ** 2 end,
       fn -> nil end
     )
   end
+
+  defp in_reach?(%{position: {px, py, pz}} = p, {x, y, z}, hazard),
+    do:
+      abs(py - y) <= band(hazard) and
+        :math.sqrt((px - x) ** 2 + (pz - z) ** 2) <= hazard.reach + p.hit_radius
 
   defp request(%{pulls: true} = hazard, _self, guid, _player, position) do
     %{
