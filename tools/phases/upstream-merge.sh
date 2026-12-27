@@ -103,8 +103,9 @@ log "compiled"
 # Failing suites get one more try: a timing-sensitive test should not cost a day.
 suites() {
   echo "cp -a /src/w /work; cd /work
-t() { ./scripts/test_all.sh --db --no-oracle --no-client-data --only $1 $2; }
-t || { tail -n 60 _build/test_logs/*.log; echo SECOND-TRY; t; } || { tail -n 200 _build/test_logs/*.log; exit 1; }"
+t() { ./scripts/test_all.sh --db --no-oracle --no-client-data --only $1 ${2:-}; }
+t || { tail -n 60 _build/test_logs/*.log; echo SECOND-TRY; t; } || { tail -n 200 _build/test_logs/*.log; exit 1; }
+echo SUITES-PASSED"
 }
 start world1 2.5 b 1 :ro "$(suites world '-- --partitions 2')"
 start world2 2.5 b 2 :ro "$(suites world '-- --partitions 2')"
@@ -115,7 +116,8 @@ bad=""
 for s in world1 world2 web apps; do
   code=$(timeout "$(left)" docker wait "$N-$s")
   docker logs "$N-$s" >"sync/logs/$s.log" 2>&1
-  [ "$code" = 0 ] || bad="$bad $s(${code:-out of time})"
+  # (the last line too, so a container that ran nothing is not a pass)
+  [ "$code" = 0 ] && [ "$(tail -n 1 "sync/logs/$s.log")" = SUITES-PASSED ] || bad="$bad $s(${code:-out of time})"
   grep -q SECOND-TRY "sync/logs/$s.log" && log "$s needed a second try"
 done
 [ -z "$bad" ] || fail "tests of upstream $up failed:$bad (sync/logs)"
