@@ -108,4 +108,15 @@ defmodule BezgelorWorld.ContentPhasesDataTest do
       end
     end
   end
+
+  test "a veteran expedition's own item, above the Phase 1 cap, waits for a phase without it" do
+    alias BezgelorWorld.PublicEvent.Rewards
+    worlds = for %{"kind" => "expedition"} = doc <- BezgelorData.Instances.all(), do: doc["world_id"]
+    items = fn -> Enum.flat_map(worlds, &Rewards.expedition_item(:expedition, 3, &1, %{difficulty: 1}, 1, fn -> 0.0 end)) end
+
+    ContentPhases.put_phase(:all)
+    assert items.() != []
+    ContentPhases.put_phase(1)
+    assert items.() == []
+  end
 end
